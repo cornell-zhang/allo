@@ -298,6 +298,44 @@
     <span class="n">Cyclic</span> <span class="o">=</span> <span class="mi">2</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">call_names</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Callee names of the func.call ops in `func`, in program order."""</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">visit</span><span class="p">(</span><span class="n">op</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">op</span><span class="o">.</span><span class="n">regions</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">region</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">inner</span> <span class="ow">in</span> <span class="n">block</span><span class="o">.</span><span class="n">operations</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">inner</span><span class="o">.</span><span class="n">operation</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"func.call"</span><span class="p">:</span>
+                        <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">inner</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">"callee"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+                    <span class="n">visit</span><span class="p">(</span><span class="n">inner</span><span class="o">.</span><span class="n">operation</span><span class="p">)</span>
+
+    <span class="n">visit</span><span class="p">(</span><span class="n">func</span><span class="o">.</span><span class="n">operation</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">names</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">func_table</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Name -&gt; FuncOp of every function in schedule `s`."""</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">op</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">value</span><span class="p">:</span> <span class="n">op</span>
+        <span class="k">for</span> <span class="n">op</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">module</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">operations</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">op</span><span class="p">,</span> <span class="n">func_d</span><span class="o">.</span><span class="n">FuncOp</span><span class="p">)</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">match_call_trees</span><span class="p">(</span><span class="n">src_funcs</span><span class="p">,</span> <span class="n">src_name</span><span class="p">,</span> <span class="n">dst_funcs</span><span class="p">,</span> <span class="n">dst_name</span><span class="p">,</span> <span class="n">names</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Maps each function `src_name` calls (transitively) to the instance at</span>
+<span class="sd">    the same call site under `dst_name`."""</span>
+    <span class="n">stack</span> <span class="o">=</span> <span class="p">[(</span><span class="n">src_name</span><span class="p">,</span> <span class="n">dst_name</span><span class="p">)]</span>
+    <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
+        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">names</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">=</span> <span class="n">b</span>
+        <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">src_funcs</span> <span class="ow">and</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">dst_funcs</span><span class="p">:</span>
+            <span class="n">stack</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">call_names</span><span class="p">(</span><span class="n">src_funcs</span><span class="p">[</span><span class="n">a</span><span class="p">]),</span> <span class="n">call_names</span><span class="p">(</span><span class="n">dst_funcs</span><span class="p">[</span><span class="n">b</span><span class="p">])))</span>
+
+
 <div class="viewcode-block" id="Schedule">
 <a class="viewcode-back" href="../../api/index.html#allo.customize.Schedule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Schedule</span><span class="p">:</span>
@@ -1384,22 +1422,24 @@
 <span class="sd">            This is a list of objects used to instantiate types `schs` is generic over.</span>
 <span class="sd">        """</span>
 
+        <span class="n">names</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># function of `sch` -&gt; its instance in `self`</span>
+        <span class="n">dst_funcs</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># functions of `self` by name</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">instance_name</span><span class="p">(</span><span class="n">orig_func_name</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">orig_func_name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">names</span><span class="p">[</span><span class="n">orig_func_name</span><span class="p">]</span>
+            <span class="n">func_name</span> <span class="o">=</span> <span class="n">orig_func_name</span> <span class="k">if</span> <span class="nb">id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">orig_func_name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="nb">id</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">return</span> <span class="n">func_name</span> <span class="k">if</span> <span class="n">func_name</span> <span class="ow">in</span> <span class="n">dst_funcs</span> <span class="k">else</span> <span class="n">orig_func_name</span> <span class="o">+</span> <span class="s2">"_0"</span>
+
         <span class="k">def</span><span class="w"> </span><span class="nf">get_name</span><span class="p">(</span><span class="n">arg</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="p">(</span><span class="n">LoopWrapper</span><span class="p">,</span> <span class="n">MockBuffer</span><span class="p">)):</span>
                 <span class="n">arg</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
                 <span class="n">orig_func_name</span> <span class="o">=</span> <span class="n">arg</span><span class="o">.</span><span class="n">func</span> <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">func</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sch</span><span class="o">.</span><span class="n">top_func_name</span>
-                <span class="n">func_name</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="n">orig_func_name</span> <span class="k">if</span> <span class="nb">id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">orig_func_name</span> <span class="o">+</span> <span class="s2">"_"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
-                <span class="p">)</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_function</span><span class="p">(</span><span class="n">func_name</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">func_name</span> <span class="o">=</span> <span class="n">orig_func_name</span> <span class="o">+</span> <span class="s2">"_0"</span>
-                <span class="n">arg</span><span class="o">.</span><span class="n">func</span> <span class="o">=</span> <span class="n">func_name</span>
+                <span class="n">arg</span><span class="o">.</span><span class="n">func</span> <span class="o">=</span> <span class="n">instance_name</span><span class="p">(</span><span class="n">orig_func_name</span><span class="p">)</span>
                 <span class="k">return</span> <span class="n">arg</span>
             <span class="n">orig_func_name</span> <span class="o">=</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">arg</span> <span class="k">else</span> <span class="n">sch</span><span class="o">.</span><span class="n">top_func_name</span>
             <span class="n">arg</span> <span class="o">=</span> <span class="n">arg</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">arg</span> <span class="k">else</span> <span class="n">arg</span>
-            <span class="n">func_name</span> <span class="o">=</span> <span class="n">orig_func_name</span> <span class="k">if</span> <span class="nb">id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">orig_func_name</span> <span class="o">+</span> <span class="s2">"_"</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_function</span><span class="p">(</span><span class="n">func_name</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">func_name</span> <span class="o">=</span> <span class="n">orig_func_name</span> <span class="o">+</span> <span class="s2">"_0"</span>
+            <span class="n">func_name</span> <span class="o">=</span> <span class="n">instance_name</span><span class="p">(</span><span class="n">orig_func_name</span><span class="p">)</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">func_name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">arg</span><span class="si">}</span><span class="s2">"</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">schs</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
@@ -1414,6 +1454,16 @@
                 <span class="n">sch</span> <span class="o">=</span> <span class="n">KERNEL2SCHEDULE</span><span class="p">[</span><span class="n">sch</span><span class="p">](</span><span class="n">schedule</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="n">Schedule</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"The first argument must be a Schedule object"</span><span class="p">)</span>
+            <span class="c1"># the functions `sch` calls, matched call by call to their instances</span>
+            <span class="c1"># here (a nested instance's id may differ from its parent's)</span>
+            <span class="n">dst_funcs</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+            <span class="n">dst_funcs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">func_table</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
+            <span class="n">names</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+            <span class="n">top</span> <span class="o">=</span> <span class="n">instance_name</span><span class="p">(</span><span class="n">sch</span><span class="o">.</span><span class="n">top_func_name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">top</span> <span class="ow">in</span> <span class="n">dst_funcs</span><span class="p">:</span>
+                <span class="n">match_call_trees</span><span class="p">(</span>
+                    <span class="n">func_table</span><span class="p">(</span><span class="n">sch</span><span class="p">),</span> <span class="n">sch</span><span class="o">.</span><span class="n">top_func_name</span><span class="p">,</span> <span class="n">dst_funcs</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">names</span>
+                <span class="p">)</span>
 
             <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">sch</span><span class="p">,</span> <span class="s2">"stateful_var_map"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sch</span><span class="o">.</span><span class="n">stateful_var_map</span><span class="p">:</span>
                 <span class="n">stateful_seen</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_stateful_seen"</span><span class="p">,</span> <span class="p">{})</span>
