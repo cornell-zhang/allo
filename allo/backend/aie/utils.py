@@ -308,7 +308,30 @@ matmul_external_kernel_config_map = {
 }
 
 
+def _check_zero_fill(output_type, lib_dir):
+    store_bits = 512 if lib_dir == "aie2p" else 256
+    # Sub-byte types use byte-sized storage in the C++ fill kernel.
+    lanes = store_bits // max(8, output_type.element_type.width)
+    size = np.prod(output_type.shape)
+    if size % lanes:
+        raise ValueError(
+            f"{lib_dir} vector zero fill for {output_type} has {size} elements. "
+            f"Expected a multiple of {lanes}."
+        )
+
+
+def _check_i4_matmul(lib_dir):
+    if lib_dir != "aie2":
+        raise ValueError(f"i4 matmul requires AIE2, got {lib_dir}.")
+    if not os.getenv("ALLO_EXTERNAL_KERNEL_DIR"):
+        raise ValueError(
+            "i4 matmul requires ALLO_EXTERNAL_KERNEL_DIR set to allo/library/aie/kernels."
+        )
+
+
 def get_matmul_tile_shape(dtypes, lib_dir):
+    if "i4" in dtypes:
+        _check_i4_matmul(lib_dir)
     config = matmul_external_kernel_config_map[dtypes]
     if os.getenv("ALLO_EXTERNAL_KERNEL_DIR") is None:
         return config.get(f"{lib_dir}_upstream", config[lib_dir])
@@ -338,8 +361,6 @@ def _matmul_scalar_wrapper(dtype, out_dtype, M, K, N, lib_dir):
             "Set ALLO_EXTERNAL_KERNEL_DIR to allo/library/aie/kernels "
             f"or use M, K, N divisible by {2 * r}, {s}, {2 * t}, respectively."
         )
-    if dtype == "i4":
-        raise ValueError("i4 matmul requires the Allo AIE2 kernel library.")
     # MLIR-AIE v1.0 takes dimensions and export names from preprocessor macros.
     vector = f"matmul_{dtype}_{out_dtype}"
     return name, (
@@ -436,6 +457,7 @@ def inject_external_kernels(
                     and len(op.outputs[0].type.shape) > 0
                     and len(op.outputs[0].type.shape) <= 2
                 ):
+                    _check_zero_fill(op.outputs[0].type, lib_dir)
                     M = (
                         1
                         if len(op.outputs[0].type.shape) < 2
@@ -517,6 +539,7 @@ def inject_external_kernels(
                                 op.inputs[1],
                                 cast_op.outputs[0],
                             ]
+                            _check_zero_fill(cast_op.outputs[0].type, lib_dir)
                             parts = init_op.attributes["lib"].value.split("_")
                             init_M, init_N = parts[3], parts[4]
                             ctype = external_kernel_aie2c_type[out_dtype]
@@ -580,6 +603,7 @@ def inject_external_kernels(
                             for use in op.outputs[0].uses:
                                 use.owner.erase()
                 elif dtype_a == "i8" and dtype_b == "i4":
+                    _check_i4_matmul(lib_dir)
                     kernel_header += f"#define DIM_M {M}\n"
                     kernel_header += f"#define DIM_N {N}\n"
                     kernel_header += f"#define DIM_K {K}\n"
