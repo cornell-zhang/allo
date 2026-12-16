@@ -9,10 +9,12 @@ on:
   pull_request:
     branches:
       - main
+    types: [opened, reopened, synchronize, edited]
 
 jobs:
   validate-pr:
     name: Validate PR
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -53,6 +55,9 @@ jobs:
               raise SystemExit(1)
 
   build:
+    # Keep skipped edits distinct from the build result for the same commit.
+    name: ${{ (github.event.action != 'edited' || github.event.changes.base) && 'build' || 'build-skipped-on-edit' }}
+    if: github.event.action != 'edited' || github.event.changes.base
     # This job runs on Linux
     runs-on: [self-hosted, Linux]
     container:
