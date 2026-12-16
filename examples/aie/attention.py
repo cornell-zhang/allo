@@ -88,10 +88,6 @@ def flash_attention(Q, K, V, chunk_size=32):
     return output
 
 
-@pytest.mark.skipif(
-    os.environ.get("NPU2") == "1",
-    reason="Skipped because kernel not supported on XDNA2",
-)
 @pytest.mark.parametrize(
     "SEQ_LEN, HEAD_DIM, Q_tile_size",
     [(seq_len, 64, seq_len) for seq_len in [64, 256, 1024]],
@@ -99,14 +95,20 @@ def flash_attention(Q, K, V, chunk_size=32):
 def test_flash_attention(
     SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size=32, kv_chunk_size=32
 ):
-
+    device_type = df.get_default_aie_device()
     top, mapping_primitives_ = FA(
-        SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size
+        SEQ_LEN,
+        HEAD_DIM,
+        Q_tile_size,
+        q_chunk_size,
+        kv_chunk_size,
+        device_type=device_type,
     )
     mod = df.build(
         top,
         project=f"fa_{SEQ_LEN}.prj",
         target="aie",
+        device_type=device_type,
         mapping_primitives=mapping_primitives_,
         profile=True,
         warmup=20,

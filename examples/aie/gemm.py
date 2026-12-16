@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+import pytest
 from allo.ir.types import int4, int8, int16, bfloat16
 import allo.dataflow as df
 from allo.library.aie.modules.gemm import GEMM
@@ -10,6 +11,13 @@ from ml_dtypes import bfloat16 as np_bfloat16
 from allo.backend.aie import is_available
 
 
+@pytest.mark.parametrize(
+    "M, N, K, Pm, Pn, Pk, TyI, TyO",
+    [
+        (2048, 2048, 2048, 2048 // 64, 2048 // 64, 2048 // 64, dtype, dtype)
+        for dtype in [int8, int16]
+    ],
+)
 def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO):
     assert TyI == TyO or TyI is int4
     top, mapping_primitives = GEMM(M, N, K, Pm, Pn, Pk, TyI, TyO)

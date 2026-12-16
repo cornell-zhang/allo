@@ -1,25 +1,25 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-name: "Allo AIE (XDNA1) Weekly Test"
+name: "Allo AIE (XDNA2) Weekly Test"
 on:
   schedule:
-    - cron: '0 8 * * 0' # Sunday 08:00 UTC
+    - cron: '0 8 * * 0'
   workflow_dispatch: {}
-  # Apply `run-aie` label to start a PR run; remove and reapply it after new commits.
   pull_request:
     branches: [main]
     types: [labeled]
 
 jobs:
-  aie_test:
+  attention:
     if: github.event_name != 'pull_request' || github.event.label.name == 'run-aie'
-    runs-on: [aie, xdna1]
+    runs-on: [aie, xdna2]
     container:
       image: shihanfang/allo-ci:aie-v1.0
       options: "--device /dev/accel/accel0:/dev/accel/accel0 --ulimit memlock=-1"
+    env:
+      NPU2: '1'
     steps:
-    # https://github.com/actions/checkout/issues/363#issuecomment-1915075699
     - name: Install git in container
       run: |
         apt-get -y install git
@@ -46,3 +46,9 @@ jobs:
         source activate allo
         xrt-smi examine
         python3 -m pytest examples/aie/attention.py -v
+    - name: GEMM
+      shell: bash
+      run: |
+        source activate allo
+        xrt-smi examine
+        python3 -m pytest examples/aie/gemm.py -v

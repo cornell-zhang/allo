@@ -2,44 +2,62 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+from pathlib import Path
 import allo
 from allo.ir.types import bfloat16, Stream
 import allo.dataflow as df
 from allo.memory import Layout
 from allo.backend.aie.external_kernel import ExternalModule
+from allo.backend.aie.utils import device_config_map
 
 S = Layout.Shard
 R = Layout.Replicate
 
 
-def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size):
-    KERNEL_LIB_PATH = os.getenv("ALLO_EXTERNAL_KERNEL_DIR")
+def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size, device_type=None):
+    if device_type is None:
+        device_type = df.get_default_aie_device()
+    col_num = device_config_map[device_type]["mesh"][1]
+    kernel_dir = Path(
+        os.getenv(
+            "ALLO_EXTERNAL_KERNEL_DIR", Path(__file__).resolve().parents[1] / "kernels"
+        )
+    )
     iteration = Q_tile_size // q_chunk_size
+    softmax_path = str(
+        kernel_dir
+        / (
+            "softmax_bf16_aie2p.cc"
+            if device_type.startswith("npu2")
+            else "softmax_bf16.cc"
+        )
+    )
+    attn_out_path = str(kernel_dir / "attn_out.cc")
 
     init_softmax = ExternalModule(
         top="init_softmax",
-        impl_path=KERNEL_LIB_PATH + "softmax_bf16.cc",
+        impl_path=softmax_path,
         input_idx=[],
         output_idx=[0, 1],
     )
 
     online_softmax = ExternalModule(
         top="online_softmax",
-        impl_path=KERNEL_LIB_PATH + "softmax_bf16.cc",
+        impl_path=softmax_path,
         input_idx=[0, 1, 2],
         output_idx=[3, 4, 5, 6],
     )
 
     rescale_attn_output = ExternalModule(
         top="rescale_attn_output",
-        impl_path=KERNEL_LIB_PATH + "attn_out.cc",
+        impl_path=attn_out_path,
         input_idx=[0, 1],
         output_idx=[2],
     )
 
     scale_attn_output = ExternalModule(
         top="scale_attn_output",
-        impl_path=KERNEL_LIB_PATH + "attn_out.cc",
+        impl_path=attn_out_path,
         input_idx=[0, 1],
         output_idx=[2],
     )
@@ -128,40 +146,25 @@ def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size):
 
     mapping_primitives_ = []
     sub_graphs = []
+    kv_chunks = SEQ_LEN // kv_chunk_size
     for idx in range(iteration):
-        if SEQ_LEN // kv_chunk_size > 1:
-            nodes = [
-                f"cal_attn_score_{idx}_{i}" for i in range(SEQ_LEN // kv_chunk_size)
-            ]
+        score = f"cal_attn_score_{idx}_0"
+        attn_node = f"attn_{idx}_0"
+        if kv_chunks > 1:
+            nodes = [f"cal_attn_score_{idx}_{i}" for i in range(kv_chunks)]
             mapping_primitives_.append(("bundle", nodes))
-            nodes = [f"attn_{idx}_{i}" for i in range(SEQ_LEN // kv_chunk_size)]
+            nodes = [f"attn_{idx}_{i}" for i in range(kv_chunks)]
             mapping_primitives_.append(("bundle", nodes))
-            mapping_primitives_.append(
-                (
-                    "chain",
-                    [
-                        f"send_q_{idx}_0",
-                        f"cal_attn_score_{idx}_0x{SEQ_LEN // kv_chunk_size}",
-                    ],
-                )
-            )
-            sub_graphs.append(
-                (
-                    f"send_q_{idx}_0-cal_attn_score_{idx}_0x{SEQ_LEN // kv_chunk_size}",
-                    f"cal_softmax_{idx}_0",
-                    f"attn_{idx}_0x{SEQ_LEN // kv_chunk_size}",
-                    f"acc_{idx}_0",
-                )
-            )
-        else:
-            mapping_primitives_.append(
-                ("chain", [f"send_q_{idx}_0", f"cal_attn_score_{idx}_0"])
-            )
-            sub_graphs.append((f"send_q_{idx}_0-cal_attn_score_{idx}_0",))
-    col_num = 4
-    if iteration > col_num:
-        for idx in range(col_num):
-            nodes = [sub_graphs[idx + i * col_num] for i in range(iteration // col_num)]
+            score += f"x{kv_chunks}"
+            attn_node += f"x{kv_chunks}"
+        send = f"send_q_{idx}_0"
+        mapping_primitives_.append(("chain", [send, score]))
+        sub_graphs.append(
+            (f"{send}-{score}", f"cal_softmax_{idx}_0", attn_node, f"acc_{idx}_0")
+        )
+    for col in range(col_num):
+        nodes = sub_graphs[col::col_num]
+        if len(nodes) > 1:
             mapping_primitives_.append(("bundle", nodes))
 
     return top, mapping_primitives_

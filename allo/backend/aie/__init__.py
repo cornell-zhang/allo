@@ -39,7 +39,7 @@ from .utils import (
     Argument,
     Stream,
     inject_external_kernels,
-    matmul_external_kernel_config_map,
+    get_matmul_tile_shape,
     device_config_map,
     get_df_kernels,
     classify_aie_functions,
@@ -318,25 +318,13 @@ class AIE_MLIRModule:
                 dtype_b = str(input_b.type.element_type)
                 out_dtype = str(output.type.element_type)
                 if dtype_a == dtype_b:
-                    assert (dtype_a, out_dtype) in matmul_external_kernel_config_map
-                    matmul_configs = matmul_external_kernel_config_map[
-                        (dtype_a, out_dtype)
-                    ]
-                    if self.device == "npu1":
-                        m, k, n = matmul_configs["aie2"]
-                    else:
-                        m, k, n = matmul_configs["aie2p"]
+                    dtypes = (dtype_a, out_dtype)
                 elif self.device == "npu1":
-                    if dtype_a == dtype_b:
-                        m, k, n = matmul_external_kernel_config_map[
-                            (dtype_a, out_dtype)
-                        ]["aie2"]
-                    else:
-                        m, k, n = matmul_external_kernel_config_map[
-                            (dtype_a, dtype_b, out_dtype)
-                        ]["aie2"]
+                    dtypes = (dtype_a, dtype_b, out_dtype)
                 else:
                     continue
+                lib_dir = "aie2" if self.device == "npu1" else "aie2p"
+                m, k, n = get_matmul_tile_shape(dtypes, lib_dir)
                 # validity test
                 if self.device == "npu2" or dtype_a == "i16":
                     factor_m, factor_n = m * 2, n * 2
@@ -350,13 +338,8 @@ class AIE_MLIRModule:
                         "Detected a vectorized matmul kernel, but it cannot be used because the tiling constraints are not met."
                         f"Ensure that tile_K % {k} == 0, tile_M % {factor_m} == 0, and tile_N % {factor_n} == 0 to enable this optimization."
                     )
-                    if (
-                        dtype_a == "i4"
-                        or dtype_b == "i4"
-                        or os.environ.get("ALLO_EXTERNAL_KERNEL_DIR") is None
-                    ):
-                        # - we do not provide scalar kernel for i4
-                        # - mlir-aie external kernels instantiate both vector and scalar versions and fail compilation when tiling constraints are not satisfied. Our library is safe to use.
+                    if dtype_a == "i4" or dtype_b == "i4":
+                        # Packed i4 requires the vector kernel.
                         raise warn
                     warn.warn()
                     continue
@@ -428,7 +411,7 @@ class AIE_MLIRModule:
                             ]
                         )
                         kernel_code = scalar_kernel.kernel_code.replace(
-                            "matmul_scalar_", "matmul_vectorized_"
+                            "matmul_scalar_c_func(", "matmul_vectorized_c_func("
                         )
                         self.injected_external_kernels[vectorized_kernel_name] = (
                             ExternalModuleBase(

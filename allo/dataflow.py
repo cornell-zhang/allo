@@ -600,6 +600,10 @@ def customize(func, enable_tensor=False, opt_default=False):
     return s
 
 
+def get_default_aie_device():
+    return "npu2" if os.getenv("NPU2") == "1" else "npu1_4col"
+
+
 # pylint: disable=too-many-arguments
 def build(
     func,
@@ -649,10 +653,7 @@ def build(
             extra_stream_info=extra_stream_info,
         )
         if device_type is None:
-            if os.getenv("NPU2") == "1":
-                device_type = "npu2"
-            else:
-                device_type = "npu1_4col"
+            device_type = get_default_aie_device()
         aie_mod.build(
             device_type=device_type,
             mapping_primitives=mapping_primitives,
