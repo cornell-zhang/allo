@@ -69,6 +69,25 @@ Basically, the development workflow is as follows:
 
 Most of the ``git`` features are integrated in VSCode, please refer to the `document <https://code.visualstudio.com/docs/sourcecontrol/intro-to-git>`_ if you want to use the GUI.
 
+Pull Request Development Declaration
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For every PR targeting ``main``, replace each ``Yes / No`` in the **Development** section with exactly ``Yes`` or ``No``. Keep the heading and each question exactly once. 
+The two answer lines must be the last two nonblank lines of the PR description, in the order shown below.
+
+If you used generative AI for design, debugging, implementation, tests, or documentation, please answer ``No`` to the first question and ``Yes`` to AI agent review.
+For example, if you used AI to suggest test cases, please end your description with these lines.
+
+.. code-block:: text
+
+    ## Development ##
+
+    - Developed entirely by humans? No
+    - Allow AI agent review? Yes
+
+If humans developed the entire change, you can answer ``Yes`` to the first question and choose either ``Yes`` or ``No`` for AI agent review. 
+AI assistance limited to writing the PR description does not count as development.
+
 Integration Tests
 -----------------
 We have configured `GitHub Actions <https://github.com/features/actions>`_ to run the tests on every PR, so please
