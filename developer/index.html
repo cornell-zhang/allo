@@ -224,6 +224,21 @@ $<span class="w"> </span>git<span class="w"> </span>remote<span class="w"> </spa
 <li><p>Once the PR is approved, it will be merged into the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch</p></li>
 </ol>
 <p>Most of the <code class="docutils literal notranslate"><span class="pre">git</span></code> features are integrated in VSCode, please refer to the <a class="reference external" href="https://code.visualstudio.com/docs/sourcecontrol/intro-to-git">document</a> if you want to use the GUI.</p>
+<section id="pull-request-development-declaration">
+<h3>Pull Request Development Declaration<a class="headerlink" href="#pull-request-development-declaration" title="Link to this heading"><span>¶</span></a></h3>
+<p>For every PR targeting <code class="docutils literal notranslate"><span class="pre">main</span></code>, replace each <code class="docutils literal notranslate"><span class="pre">Yes</span> <span class="pre">/</span> <span class="pre">No</span></code> in the <strong>Development</strong> section with exactly <code class="docutils literal notranslate"><span class="pre">Yes</span></code> or <code class="docutils literal notranslate"><span class="pre">No</span></code>. Keep the heading and each question exactly once.
+The two answer lines must be the last two nonblank lines of the PR description, in the order shown below.</p>
+<p>If you used generative AI for design, debugging, implementation, tests, or documentation, please answer <code class="docutils literal notranslate"><span class="pre">No</span></code> to the first question and <code class="docutils literal notranslate"><span class="pre">Yes</span></code> to AI agent review.
+For example, if you used AI to suggest test cases, please end your description with these lines.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>## Development ##
+
+- Developed entirely by humans? No
+- Allow AI agent review? Yes
+</pre></div>
+</div>
+<p>If humans developed the entire change, you can answer <code class="docutils literal notranslate"><span class="pre">Yes</span></code> to the first question and choose either <code class="docutils literal notranslate"><span class="pre">Yes</span></code> or <code class="docutils literal notranslate"><span class="pre">No</span></code> for AI agent review.
+AI assistance limited to writing the PR description does not count as development.</p>
+</section>
 </section>
 <section id="id1">
 <h2>Integration Tests<a class="headerlink" href="#id1" title="Link to this heading"><span>¶</span></a></h2>
@@ -304,7 +319,10 @@ Your code has been rated at 10.00/10 (previous run: 10.00/10, +0.00)
             <div class="page_toc">
                 <ul>
 <li><a class="reference internal" href="#">Developer Setup</a><ul>
-<li><a class="reference internal" href="#upstream-changes">Upstream Changes</a></li>
+<li><a class="reference internal" href="#upstream-changes">Upstream Changes</a><ul>
+<li><a class="reference internal" href="#pull-request-development-declaration">Pull Request Development Declaration</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#id1">Integration Tests</a></li>
 </ul>
 </li>
