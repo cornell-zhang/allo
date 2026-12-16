@@ -11,6 +11,47 @@ on:
       - main
 
 jobs:
+  validate-pr:
+    name: Validate PR
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check development and AI review answers
+        shell: python
+        run: |
+          import json
+          import os
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              body = json.load(event)["pull_request"].get("body") or ""
+
+          lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+          human = "- Developed entirely by humans?"
+          review = "- Allow AI agent review?"
+          if (
+              len(lines) < 3
+              or lines.count("## Development ##") != 1
+              or body.count(human) != 1
+              or body.count(review) != 1
+              or lines[-2] not in (f"{human} Yes", f"{human} No")
+              or lines[-1] not in (f"{review} Yes", f"{review} No")
+          ):
+              print(
+                  "::error::End the PR description with one Development section. "
+                  "Answer each question once with Yes or No, as in this example."
+              )
+              print("## Development ##")
+              print(f"{human} No")
+              print(f"{review} Yes")
+              raise SystemExit(1)
+
+          if lines[-2:] == [f"{human} No", f"{review} No"]:
+              print(
+                  "::error::Only PRs developed entirely by humans may decline AI review. "
+                  f"Set the last line to '{review} Yes'."
+              )
+              raise SystemExit(1)
+
   build:
     # This job runs on Linux
     runs-on: [self-hosted, Linux]
