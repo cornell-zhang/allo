@@ -45,10 +45,10 @@ jobs:
       run: |
         source activate allo
         xrt-smi examine
-        python3 -m pytest examples/aie/attention.py -v
+        python3 -m pytest examples/aie/attention/attention.py -v
     - name: GEMM
       shell: bash
       run: |
         source activate allo
         xrt-smi examine
-        python3 -m pytest examples/aie/gemm.py -v
+        python3 -m pytest examples/aie/gemm/gemm.py -v

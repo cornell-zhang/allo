@@ -78,7 +78,7 @@ if __name__ == "__main__":
     # - i4
     dir_path = os.path.dirname(os.path.abspath(__file__))
     os.environ["ALLO_EXTERNAL_KERNEL_DIR"] = (
-        f"{dir_path}/../../allo/library/aie/kernels/"
+        f"{dir_path}/../../../allo/library/aie/kernels/"
     )
     test_pingpong_gemm(M, N, K, M // m, N // n, K // k, int4, int8)
     del os.environ["ALLO_EXTERNAL_KERNEL_DIR"]
