@@ -7,7 +7,7 @@
 
 ## Experimental Setup
 
-The [whole-array sweep](sweep.py) computes $C = AB$ for $A$ of shape $M \times K$ and $B$ of shape $K \times N$. Each of $M$, $N$ and $K$ independently takes values in $\{256, 512, 1024, 2048\}$. This gives 64 shapes per data type and 192 cases per device.
+The [whole-array sweep](sweep.py) and [partial-array sweep](sweep_partial.py) compute $C = AB$ for $A$ of shape $M \times K$ and $B$ of shape $K \times N$. Each of $M$, $N$ and $K$ independently takes values in $\{256, 512, 1024, 2048\}$. This gives 64 shapes per data type and 192 cases per array configuration.
 
 | Input and output type | m | n | k |
 | --- | ---: | ---: | ---: |
@@ -19,22 +19,31 @@ Use 200 warmup iterations and 1000 timed iterations for both implementations. Th
 - Throughput in GOP/s is $2MNK / (1000t)$.
 - Theoretical arithmetic intensity in operations per byte is $2MNK / [s(MK + KN + MN)]$, where $s$ is 1 byte for i8 and 2 bytes for i16 and bf16. This counts one read of each input and one write of the output. **It excludes repeated tile transfers and on-chip traffic.**
 
+## Running the Sweeps
+
+After [setting up the AIE backend](https://cornell-zhang.github.io/allo/backends/aie/env.html), run the command for your device and sweep from the repository root.
+
+| Device | Sweep | Command | Default output |
+| --- | --- | --- | --- |
+| XDNA1 | [Whole array](#whole-array) | `NPU2=0 python3 examples/aie/gemm/sweep.py` | `gemm_xdna1.csv` |
+| XDNA2 | [Whole array](#whole-array) | `NPU2=1 python3 examples/aie/gemm/sweep.py` | `gemm_xdna2.csv` |
+| XDNA1 | [Partial array](#partial-array) | `NPU2=0 python3 examples/aie/gemm/sweep_partial.py` | `gemm_xdna1_partial.csv` |
+| XDNA2 | [Partial array](#partial-array) | `NPU2=1 python3 examples/aie/gemm/sweep_partial.py` | `gemm_xdna2_partial.csv` |
+
+Both scripts write to the working directory and refuse to overwrite an existing file. Use `--output PATH` to choose a new file. 
+
+XDNA2 whole-array sweep sets `FACTOR=4`. All other runs use the backend default unless you set `FACTOR` in your environment.
+
+Each CSV row records the device, data type, matrix and tile dimensions, compute grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. 
+Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
+
 ## Baseline
 
-Run the [MLIR-AIE v1.0 manual whole-array template](https://github.com/Xilinx/mlir-aie/tree/v1.0/programming_examples/basic/matrix_multiplication/whole_array) separately with the same shapes, types, tiles and timing settings.
+Run the [MLIR-AIE v1.0 manual whole-array template](https://github.com/Xilinx/mlir-aie/tree/v1.0/programming_examples/basic/matrix_multiplication/whole_array) separately with the same shapes, types, tiles, column count and timing settings.
 
 ## Whole Array
 
-Allo makes the full array available for all 192 cases. Small shapes may use fewer compute tiles. After [setting up the AIE backend](https://cornell-zhang.github.io/allo/backends/aie/env.html), run the command for your device from the repository root.
-
-```bash
-NPU2=0 python3 examples/aie/gemm/sweep.py  # XDNA1
-NPU2=1 python3 examples/aie/gemm/sweep.py  # XDNA2
-```
-
-The sweep writes `gemm_xdna1.csv` or `gemm_xdna2.csv` in the working directory. Use `--output PATH` to choose a different file.
-
-Each row records the device, data type, matrix and tile dimensions, available grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. For matched comparisons, use rows with `status=ok` and `baseline_supported=True` that also have a validated template result. Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
+Allo makes the full array available for all 192 cases, with 4 × 4 compute tiles on XDNA1 and 4 × 8 on XDNA2. Small shapes may use fewer compute tiles.
 
 ### Measuring Peak Performance
 
