@@ -131,12 +131,39 @@ In the BF16 panel, the dashed line shows the BFP16 array peak of 58.98 TOP/s. Th
 
 ## Partial Array
 
-<!-- Describe the subset of the array used on each device. -->
+The [partial-array sweep](sweep_partial.py) runs the same 192 GEMM cases for different compute tile count and I/O configuration. The two Allo configurations differ in which memory and shim tiles they can use.
+
+- **Allo** (`partitioned`) uses only the compute, memory and shim tiles in the selected columns.
+- **Allo (Full I/O)** (`compute_only`) uses the same number of compute tiles and can access all memory and shim tiles on the NPU.
+- **MLIR-AIE Template** uses the same column partition as **Allo**.
 
 ### XDNA1
 
-<!-- Add figures/partial_array_xdna1.png and explain the results relative to the baseline. -->
+On XDNA1, one column provides 4 compute tiles and two columns provide 8. 
+Allo uses a logical $2 \times 2$ grid for 4 tiles and a logical $4 \times 2$ grid for 8 tiles.
+With full I/O, Allo can use the memory and shim tiles in all four columns for either compute grid.
+
+The table shows measured throughput in TOP/s for $M = N = K = 2048$, the rightmost point on each curve.
+
+| Type | Compute tiles | MLIR-AIE Template | Allo | Allo (Full I/O) |
+| --- | ---: | ---: | ---: | ---: |
+| INT16 | 4 | 0.25 | 0.39 | 0.39 |
+| INT16 | 8 | 0.77 | 0.77 | 0.77 |
+| INT8 | 4 | 0.93 | 1.01 | 1.38 |
+| INT8 | 8 | 2.55 | 2.56 | 2.62 |
+| BF16 | 4 | 0.25 | 0.46 | 0.70 |
+| BF16 | 8 | 0.86 | 0.88 | 1.18 |
+
+For this shape, full I/O increases Allo's BF16 throughput by 52% on 4 compute tiles and 34% on 8. The corresponding gains for INT8 are 36% and 2%.
+
+
+![INT16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_i16.png)
+
+![INT8 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_i8.png)
+
+![BF16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_bf16.png)
+
 
 ### XDNA2
 
-<!-- Add figures/partial_array_xdna2.png and explain the results relative to the baseline. -->
+On XDNA2, the sweep uses 1, 2 or 4 columns for 4, 8 or 16 compute tiles, respectively. With full I/O, Allo can use the memory and shim tiles in all eight columns for each compute grid.
