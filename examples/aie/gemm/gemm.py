@@ -18,9 +18,13 @@ from allo.backend.aie import is_available
         for dtype in [int8, int16]
     ],
 )
-def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO):
+def test_pingpong_gemm(
+    M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4, row_num=4, device_type=None, verify=True
+):
     assert TyI == TyO or TyI is int4
-    top, mapping_primitives = GEMM(M, N, K, Pm, Pn, Pk, TyI, TyO)
+    top, mapping_primitives = GEMM(
+        M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=col_num, row_num=row_num
+    )
 
     if is_available():
         os.environ["ENABLE_AGGRESSIVE_PORT_UTILIZATION_PATCH"] = "1"
@@ -28,6 +32,7 @@ def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO):
             top,
             project="top.prj",
             target="aie",
+            device_type=device_type,
             mapping_primitives=mapping_primitives,
             profile=True,
             warmup=200,
@@ -48,13 +53,14 @@ def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO):
         else:
             raise ValueError(f"unsupported data type {TyI}")
         mod(A, B, C)
-        if TyI is bfloat16:
-            np.testing.assert_allclose(
-                C.astype(np.float32), (A @ B).astype(np.float32), atol=1e-1
-            )
-        else:
-            np.testing.assert_allclose(C, A @ B, atol=1e-5)
-        print("PASSED!")
+        if verify:
+            if TyI is bfloat16:
+                np.testing.assert_allclose(
+                    C.astype(np.float32), (A @ B).astype(np.float32), atol=1e-1
+                )
+            else:
+                np.testing.assert_allclose(C, A @ B, atol=1e-5)
+            print("PASSED!")
         del os.environ["ENABLE_AGGRESSIVE_PORT_UTILIZATION_PATCH"]
     else:
         print("MLIR_AIE_INSTALL_DIR unset. Skipping AIE backend test.")
@@ -78,7 +84,7 @@ if __name__ == "__main__":
     # - i4
     dir_path = os.path.dirname(os.path.abspath(__file__))
     os.environ["ALLO_EXTERNAL_KERNEL_DIR"] = (
-        f"{dir_path}/../../allo/library/aie/kernels/"
+        f"{dir_path}/../../../allo/library/aie/kernels/"
     )
     test_pingpong_gemm(M, N, K, M // m, N // n, K // k, int4, int8)
     del os.environ["ALLO_EXTERNAL_KERNEL_DIR"]
