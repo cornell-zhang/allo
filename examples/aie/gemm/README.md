@@ -34,7 +34,7 @@ NPU2=1 python3 examples/aie/gemm/sweep.py  # XDNA2
 
 The sweep writes `gemm_xdna1.csv` or `gemm_xdna2.csv` in the working directory. Use `--output PATH` to choose a different file.
 
-Each row records the device, data type, matrix and tile dimensions, available grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. Use rows with `status=ok` and `baseline_supported=True` for baseline comparisons. Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
+Each row records the device, data type, matrix and tile dimensions, available grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. For matched comparisons, use rows with `status=ok` and `baseline_supported=True` that also have a validated template result. Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
 
 ### Measuring Peak Performance
 
@@ -86,7 +86,7 @@ $$
 
 ### XDNA1
 
-The driver reported  `XDNA1_CLOCK_MHZ = 1028`. 
+The driver reported  an AIE H clock of 1028 MHz. 
 For INT16, $q = 4 \times 4 \times 4 = 64$ MACs per cycle, giving an array peak of $2 \times 64 \times 16 \times 1028 / 10^6 = 2.105344$ TOP/s. A $64 \times 64 \times 64$ tile ideally takes $64^3 / 64 = 4096$ cycles. The fastest call took 5,337 cycles, so the kernel peak is $2.105344 \times 4096 / 5337 \approx 1.62$ TOP/s. 
 Peaks for other data types can be computed in the same way.
 
@@ -103,7 +103,22 @@ The dotted line shows the theoretical peak based on the kernel used for computat
 
 ### XDNA2
 
-<!-- Add figures/whole_array_xdna2.png and explain the results relative to the baseline. -->
+The driver reported  1,800 MHz.
+For INT16, $q = 4 \times 4 \times 8 = 128$ MACs per cycle, giving an array peak of $2 \times 128 \times 32 \times 1800 / 10^6 = 14.7456$ TOP/s. A $64 \times 64 \times 64$ tile ideally takes $64^3 / 128 = 2048$ cycles. The fastest call took 6,809 cycles, so the kernel peak is $14.7456 \times 2048 / 6809 \approx 4.44$ TOP/s.
+Peaks for other data types can be computed in the same way.
+
+| Type | Intrinsic $r \times s \times t$ | Ideal cycles | Measured cycles | Array peak (TOP/s) | Kernel peak (TOP/s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| INT16 | 4 × 4 × 8 | 2,048 | 6,809 | 14.75 | 4.44 |
+| INT8 | 8 × 8 × 8 | 1,024 | 3,649 | 58.98 | 16.55 |
+| BF16 via BFP16 | 8 × 8 × 8 | 512 | 4,357 | 58.98 | 6.93 |
+
+![Whole-array GEMM throughput by arithmetic intensity for INT16, INT8 and BF16 on XDNA2](figures/whole_array_xdna2.png)
+
+The dashed line shows the theoretical peak of the available compute grid ($4 \times 8 = 32$ compute tiles).
+The dotted line shows the peak estimated from the fastest measured kernel call.
+
+In the BF16 panel, the dashed line shows the BFP16 array peak of 58.98 TOP/s. The measured kernel includes the time to transpose B and convert both inputs to BFP16. Its peak is 6.93 TOP/s, or 11.75% of the array peak.
 
 ## Partial Array
 

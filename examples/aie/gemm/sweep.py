@@ -75,7 +75,16 @@ if __name__ == "__main__":
         M, N, K = map(int, dims)
         ty, n, _ = TYPES[dtype]
         gemm.test_pingpong_gemm(
-            M, N, K, M // M_TILE, N // n, K // K_TILE, ty, ty, col_num=COLS
+            M,
+            N,
+            K,
+            M // M_TILE,
+            N // n,
+            K // K_TILE,
+            ty,
+            ty,
+            col_num=COLS,
+            verify=False,
         )
     else:
         sys.exit(sweep(args.output))

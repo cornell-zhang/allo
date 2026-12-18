@@ -18,7 +18,7 @@ from allo.backend.aie import is_available
         for dtype in [int8, int16]
     ],
 )
-def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4):
+def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4, verify=True):
     assert TyI == TyO or TyI is int4
     top, mapping_primitives = GEMM(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=col_num)
 
@@ -49,13 +49,14 @@ def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4):
         else:
             raise ValueError(f"unsupported data type {TyI}")
         mod(A, B, C)
-        if TyI is bfloat16:
-            np.testing.assert_allclose(
-                C.astype(np.float32), (A @ B).astype(np.float32), atol=1e-1
-            )
-        else:
-            np.testing.assert_allclose(C, A @ B, atol=1e-5)
-        print("PASSED!")
+        if verify:
+            if TyI is bfloat16:
+                np.testing.assert_allclose(
+                    C.astype(np.float32), (A @ B).astype(np.float32), atol=1e-1
+                )
+            else:
+                np.testing.assert_allclose(C, A @ B, atol=1e-5)
+            print("PASSED!")
         del os.environ["FACTOR"]
         del os.environ["ENABLE_AGGRESSIVE_PORT_UTILIZATION_PATCH"]
     else:
