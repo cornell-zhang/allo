@@ -134,7 +134,7 @@ In the BF16 panel, the dashed line shows the BFP16 array peak of 58.98 TOP/s. Th
 The [partial-array sweep](sweep_partial.py) runs the same 192 GEMM cases for different compute tile count and I/O configuration. The two Allo configurations differ in which memory and shim tiles they can use.
 
 - **Allo** (`partitioned`) uses only the compute, memory and shim tiles in the selected columns.
-- **Allo (Full I/O)** (`compute_only`) uses the same number of compute tiles and can access all memory and shim tiles on the NPU.
+- **Allo (Full I/O)** (`compute_only`) uses the same number of compute tiles and can access all memory and shim tiles on the NPU. Full I/O can improve performance when the available memory and shim tiles on partition cannot supply data fast enough to keep the compute tiles busy.
 - **MLIR-AIE Template** uses the same column partition as **Allo**.
 
 ### XDNA1
@@ -167,6 +167,16 @@ For this shape, full I/O increases Allo's BF16 throughput by 52% on 4 compute ti
 <p align="center">
   <img src="figures/partial_array_xdna1_bf16.png" width="70%" alt="BF16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1">
 </p>
+
+
+<details>
+<summary>Why does Allo outperform the template on 4 compute tiles for INT16 and BF16?</summary>
+
+The template's $4 \times 1$ grid uses one channel for four distinct partitions of one input matrix. The channel transfers these partitions in sequence, so a delay in one transfer can stall other compute tiles.
+
+In Allo's logical $2 \times 2$ grid, each DMA channel delivers only two distinct partitions, each shared by two compute tiles. Data transfer remains a bottleneck, but fewer serialized transfers mean fewer pipeline bubbles.
+
+</details>
 
 ### XDNA2
 
