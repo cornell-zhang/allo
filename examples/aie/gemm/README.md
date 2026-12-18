@@ -43,7 +43,7 @@ To estimate the **kernel peak**, multiply the array peak by the ratio of ideal t
 
 #### AIE Clock
 
-On Linux x86-64, query the [AMD XDNA driver](https://github.com/torvalds/linux/blob/master/include/uapi/drm/amdxdna_accel.h) in the same power mode as the benchmark. 
+On Linux x86-64, query the AMD XDNA driver in the same power mode as the benchmark. 
 
 For example:
 

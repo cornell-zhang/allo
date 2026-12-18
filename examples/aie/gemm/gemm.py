@@ -18,17 +18,21 @@ from allo.backend.aie import is_available
         for dtype in [int8, int16]
     ],
 )
-def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4, verify=True):
+def test_pingpong_gemm(
+    M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4, row_num=4, device_type=None, verify=True
+):
     assert TyI == TyO or TyI is int4
-    top, mapping_primitives = GEMM(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=col_num)
+    top, mapping_primitives = GEMM(
+        M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=col_num, row_num=row_num
+    )
 
     if is_available():
         os.environ["ENABLE_AGGRESSIVE_PORT_UTILIZATION_PATCH"] = "1"
-        os.environ["FACTOR"] = "4"
         mod = df.build(
             top,
             project="top.prj",
             target="aie",
+            device_type=device_type,
             mapping_primitives=mapping_primitives,
             profile=True,
             warmup=200,
@@ -57,7 +61,6 @@ def test_pingpong_gemm(M, N, K, Pm, Pn, Pk, TyI, TyO, col_num=4, verify=True):
             else:
                 np.testing.assert_allclose(C, A @ B, atol=1e-5)
             print("PASSED!")
-        del os.environ["FACTOR"]
         del os.environ["ENABLE_AGGRESSIVE_PORT_UTILIZATION_PATCH"]
     else:
         print("MLIR_AIE_INSTALL_DIR unset. Skipping AIE backend test.")
