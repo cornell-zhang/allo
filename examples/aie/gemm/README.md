@@ -168,8 +168,25 @@ For this shape, full I/O increases Allo's BF16 throughput by 52% on 4 compute ti
   <img src="figures/partial_array_xdna1_bf16.png" width="70%" alt="BF16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1">
 </p>
 
-
-
 ### XDNA2
 
-On XDNA2, the sweep uses 1, 2 or 4 columns for 4, 8 or 16 compute tiles, respectively. With full I/O, Allo can use the memory and shim tiles in all eight columns for each compute grid.
+On XDNA2, one, two and four columns provide 4, 8 and 16 compute tiles, respectively.
+Allo uses logical grids of $2 \times 2$, $4 \times 2$ and $4 \times 4$ for these configurations.
+With full I/O, Allo can use the memory and shim tiles in all eight columns for each compute grid.
+
+The plots omit the full I/O curves for 4 tiles because the sweep lacks successful measurements at some arithmetic intensities (due to [timeouts with 4 compute tiles and full I/O](#known-bug-to-fix)).
+
+<p align="center">
+  <img src="figures/partial_array_xdna2_i16.png" width="100%" alt="INT16 GEMM throughput by arithmetic intensity for 4, 8 and 16 compute tiles on XDNA2">
+</p>
+
+<p align="center">
+  <img src="figures/partial_array_xdna2_i8.png" width="100%" alt="INT8 GEMM throughput by arithmetic intensity for 4, 8 and 16 compute tiles on XDNA2">
+</p>
+
+<p align="center">
+  <img src="figures/partial_array_xdna2_bf16.png" width="100%" alt="BF16 GEMM throughput by arithmetic intensity for 4, 8 and 16 compute tiles on XDNA2">
+</p>
+
+#### Known bug to fix
+1. **GEMM timeouts with four compute tiles and full I/O**: In the XDNA2 partial-array sweep, mapping GEMM on 4 compute tiles as a 2 × 2 grid (`row_num=2`, `col_num=2`) on the full `npu2` device may hang on some configurations.
