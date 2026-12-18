@@ -156,12 +156,18 @@ The table shows measured throughput in TOP/s for $M = N = K = 2048$, the rightmo
 
 For this shape, full I/O increases Allo's BF16 throughput by 52% on 4 compute tiles and 34% on 8. The corresponding gains for INT8 are 36% and 2%.
 
+<p align="center">
+  <img src="figures/partial_array_xdna1_i16.png" width="70%" alt="INT16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1">
+</p>
 
-![INT16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_i16.png)
+<p align="center">
+  <img src="figures/partial_array_xdna1_i8.png" width="70%" alt="INT8 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1">
+</p>
 
-![INT8 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_i8.png)
+<p align="center">
+  <img src="figures/partial_array_xdna1_bf16.png" width="70%" alt="BF16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1">
+</p>
 
-![BF16 GEMM throughput by arithmetic intensity for 4 and 8 compute tiles on XDNA1](figures/partial_array_xdna1_bf16.png)
 
 
 ### XDNA2
