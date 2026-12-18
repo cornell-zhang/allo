@@ -36,9 +36,70 @@ The sweep writes `gemm_xdna1.csv` or `gemm_xdna2.csv` in the working directory. 
 
 Each row records the device, data type, matrix and tile dimensions, available grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. Use rows with `status=ok` and `baseline_supported=True` for baseline comparisons. Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
 
+### Measuring Peak Performance
+
+For each data type, compute the theoretical **array peak** by multiplying the AIE clock frequency by the number of available compute tiles and the maximum number of operations each compute tile can perform per cycle. 
+To estimate the **kernel peak**, multiply the array peak by the ratio of ideal to measured cycles for one GEMM kernel.
+
+#### AIE Clock
+
+On Linux x86-64, query the [AMD XDNA driver](https://github.com/torvalds/linux/blob/master/include/uapi/drm/amdxdna_accel.h) in the same power mode as the benchmark. 
+
+For example:
+
+```bash
+python3 - <<'PY'
+import ctypes
+import fcntl
+import struct
+
+DRM_IOCTL_AMDXDNA_GET_INFO = 0xC0106447
+DRM_AMDXDNA_QUERY_CLOCK_METADATA = 3
+clock = struct.Struct("16sI4x")  # name, frequency in MHz, padding
+buf = ctypes.create_string_buffer(2 * clock.size)
+args = struct.pack("IIQ", DRM_AMDXDNA_QUERY_CLOCK_METADATA, len(buf), ctypes.addressof(buf))
+with open("/dev/accel/accel0", "rb") as npu:
+    fcntl.ioctl(npu, DRM_IOCTL_AMDXDNA_GET_INFO, args)
+for name, mhz in clock.iter_unpack(buf):
+    print(name.rstrip(b"\0").decode(), mhz, "MHz")
+PY
+```
+
+#### Array Peak
+
+Let $q$ be the number of multiply-accumulates (MACs) one compute tile can issue per cycle. For one native `aie::mmul<r, s, t>` per cycle, $q = rst$. Each MAC counts as two operations. The NPU has $\mathrm{rows} \times \mathrm{cols}$ available compute tiles.
+
+$$
+P_{\mathrm{array}} = \frac{2q \times \mathrm{rows} \times \mathrm{cols} \times f_{\mathrm{MHz}}}{10^6} \quad \text{TOP/s}.
+$$
+
+#### Kernel Peak
+
+A kernel tile of shape $(m,n,k)$ requires $mnk$ MACs. 
+
+To measure $C_{\mathrm{measured}}$, trace the external kernel on one compute tile using the sweep's tile dimensions. Take the shortest complete interval between `event0()` and `event1()` for a matrix multiply.
+
+$$
+C_{\mathrm{ideal}} = \frac{mnk}{q}, \qquad
+P_{\mathrm{kernel}} = P_{\mathrm{array}} \times \frac{C_{\mathrm{ideal}}}{C_{\mathrm{measured}}}.
+$$
+
 ### XDNA1
 
-<!-- Add figures/whole_array_xdna1.png and explain the results relative to the baseline. -->
+The driver reported  `XDNA1_CLOCK_MHZ = 1028`. 
+For INT16, $q = 4 \times 4 \times 4 = 64$ MACs per cycle, giving an array peak of $2 \times 64 \times 16 \times 1028 / 10^6 = 2.105344$ TOP/s. A $64 \times 64 \times 64$ tile ideally takes $64^3 / 64 = 4096$ cycles. The fastest call took 5,337 cycles, so the kernel peak is $2.105344 \times 4096 / 5337 \approx 1.62$ TOP/s. 
+Peaks for other data types can be computed in the same way.
+
+| Type | Intrinsic $r \times s \times t$ | Ideal cycles | Measured cycles | Array peak (TOP/s) | Kernel peak (TOP/s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| INT16 | 4 × 4 × 4 | 4,096 | 5,337 | 2.11 | 1.62 |
+| INT8 | 4 × 8 × 8 | 2,048 | 2,861 | 8.42 | 6.03 |
+| BF16 | 4 × 8 × 4 | 2,048 | 2,777 | 4.21 | 3.11 |
+
+![Whole-array GEMM throughput by arithmetic intensity for INT16, INT8 and BF16 on XDNA1](figures/whole_array_xdna1.png)
+
+The dashed line shows the theoretical peak of the available compute grid ($4 \times 4 = 16$ compute tiles).
+The dotted line shows the theoretical peak based on the kernel used for computation.
 
 ### XDNA2
 
