@@ -34,12 +34,15 @@ Both scripts write to the working directory and refuse to overwrite an existing 
 
 XDNA2 whole-array sweep sets `FACTOR=4`. All other runs use the backend default unless you set `FACTOR` in your environment.
 
-Each CSV row records the device, data type, matrix and tile dimensions, compute grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`. 
+Each CSV row records the device, data type, matrix and tile dimensions, compute grid, `arithmetic_intensity_ops_per_byte`, `avg_us`, `gops`, `baseline_supported` and `status`.
+`rows` and `cols` describe the physical compute grid. In the partial sweep, `row_num` and `col_num` specify the requested logical grid. For example, Allo maps one physical column of four tiles to a logical $2 \times 2$ grid.
+
+Both sweeps collect timings only. `status=ok` means the case exited successfully and reported a positive average time.
 Failed cases retain their arithmetic intensity and leave both performance fields blank. The sweep continues and exits nonzero if any case fails.
 
 ## Baseline
 
-Run the [MLIR-AIE v1.0 manual whole-array template](https://github.com/Xilinx/mlir-aie/tree/v1.0/programming_examples/basic/matrix_multiplication/whole_array) separately with the same shapes, types, tiles, column count and timing settings.
+Run the [MLIR-AIE v1.0 manual whole-array template](https://github.com/Xilinx/mlir-aie/tree/v1.0/programming_examples/basic/matrix_multiplication/whole_array) separately only for rows with `baseline_supported=True`. Use `cols` for the physical column count and match the shapes, types, tiles and timing settings.
 
 ## Whole Array
 
