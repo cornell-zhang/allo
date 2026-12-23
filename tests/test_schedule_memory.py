@@ -742,5 +742,44 @@ def test_partition_nested_function_calls():
     s.partition("kernel:partial_result_1")
 
 
+def test_partition_with_returned_parameter():
+    """A function that returns its own parameter must not break partition"""
+
+    def ident(v: int32) -> int32:
+        return v
+
+    def kernel(A: int32[4]) -> int32[4]:
+        B: int32[4] = 0
+        for i in range(4):
+            B[i] = ident(A[i])
+        return B
+
+    s = allo.customize(kernel)
+    s.partition(s.B, dim=1)
+    A = np.arange(4, dtype=np.int32)
+    np.testing.assert_array_equal(s.build()(A), A)
+
+
+def test_partition_array_through_returned_parameter():
+    """Partitioning a buffer also partitions the alias returned by a function"""
+
+    def ident(v: int32[4]) -> int32[4]:
+        return v
+
+    def kernel(A: int32[4]) -> int32[4]:
+        B: int32[4] = ident(A)
+        C: int32[4] = 0
+        for i in range(4):
+            C[i] = B[i] + 1
+        return C
+
+    s = allo.customize(kernel)
+    s.partition(s.A, dim=1)
+    ir = str(s.module)
+    # parameter and return type of `ident`, and the alias `B` in `kernel`
+    assert "func.func @ident(%arg0: memref<4xi32, #map>) -> memref<4xi32, #map>" in ir
+    assert '{name = "B"} : (memref<4xi32, #map>) -> memref<4xi32, #map>' in ir
+
+
 if __name__ == "__main__":
     pytest.main([__file__])
