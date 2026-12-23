@@ -4,6 +4,8 @@
 import allo
 import numpy as np
 import pytest
+from allo._mlir.dialects import func as func_d
+from allo.ir.transform import find_func_in_module
 from allo.ir.types import int32, uint32, float32
 
 
@@ -774,11 +776,17 @@ def test_partition_array_through_returned_parameter():
         return C
 
     s = allo.customize(kernel)
+    unpartitioned = find_func_in_module(s.module, "kernel").arguments[0].type
     s.partition(s.A, dim=1)
-    ir = str(s.module)
+    ident_type = find_func_in_module(s.module, "ident").type
+    kernel_func = find_func_in_module(s.module, "kernel")
+    partitioned = kernel_func.arguments[0].type
+    assert partitioned != unpartitioned
     # parameter and return type of `ident`, and the alias `B` in `kernel`
-    assert "func.func @ident(%arg0: memref<4xi32, #map>) -> memref<4xi32, #map>" in ir
-    assert '{name = "B"} : (memref<4xi32, #map>) -> memref<4xi32, #map>' in ir
+    assert ident_type.inputs == [partitioned]
+    assert ident_type.results == [partitioned]
+    calls = [op for op in kernel_func.entry_block if isinstance(op, func_d.CallOp)]
+    assert [call.result.type for call in calls] == [partitioned]
 
 
 if __name__ == "__main__":
