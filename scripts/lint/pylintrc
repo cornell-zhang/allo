@@ -38,10 +38,6 @@ load-plugins=
 # number of processors available to use.
 jobs=1
 
-# When enabled, pylint would attempt to guess common misconfiguration and emit
-# user-friendly hints instead of false-positive error messages.
-suggestion-mode=yes
-
 # Allow loading of arbitrary C extensions. Extensions are imported into the
 # active Python interpreter and may run arbitrary code.
 unsafe-load-any-extension=no
@@ -52,7 +48,7 @@ unsafe-load-any-extension=no
 extension-pkg-allow-list=past
 
 # Minimum supported python version
-py-version = 3.7.2
+py-version = 3.12
 
 # Control the amount of potential inferred values when inferring a single
 # object. This can help the performance when dealing with large functions or
@@ -105,8 +101,9 @@ disable=
     no-member,
     too-many-locals,
     missing-raises-doc,
-    # Needs Python 3.10+
+    # Keep existing typing and assignment styles optional.
     consider-alternative-union-syntax,
+    consider-using-assignment-expr,
     too-many-statements,
     duplicate-code,
     undefined-variable
@@ -414,6 +411,7 @@ max-spelling-suggestions=2
 
 # Maximum number of arguments for function / method
 max-args=10
+max-positional-arguments=10
 
 # Maximum number of locals for function / method body
 max-locals=25
