@@ -1,6 +1,6 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-# pylint: disable=no-name-in-module, too-many-instance-attributes, too-many-arguments
+# pylint: disable=no-name-in-module, too-many-instance-attributes
 
 import ast
 from .._mlir import InsertionPoint
@@ -45,6 +45,7 @@ class AffineScopeGuard:
 
 
 class ASTContext:
+    # pylint: disable=too-many-arguments, too-many-positional-arguments
     def __init__(
         self,
         tree,
@@ -418,15 +419,14 @@ class ReplaceNames(ast.NodeTransformer):
     def visit_Name(self, node):
         if node.id in self.symbolic_mapping:
             symbol_var = self.symbolic_mapping[node.id]
+            if isinstance(symbol_var, tuple):
+                symbol_var, symbol = symbol_var
+                self.special_symbol.add(symbol)
+                if isinstance(symbol_var, int):
+                    return ast.Constant(symbol_var)
             if isinstance(symbol_var, str):
-                new_node = ast.parse(symbol_var, mode="eval").body
-            elif isinstance(symbol_var, tuple):
-                if isinstance(symbol_var[0], int):
-                    new_node = ast.Constant(symbol_var[0])
-                elif isinstance(symbol_var[0], str):
-                    new_node = ast.parse(symbol_var[0], mode="eval").body
-                self.special_symbol.add(symbol_var[1])
-            return new_node
+                return ast.parse(symbol_var, mode="eval").body
+            raise ValueError(f"Unsupported symbolic mapping for {node.id}")
         if node.id in self.var_map:
             return ast.Constant(self.var_map[node.id])
         if node.id in self.variables:

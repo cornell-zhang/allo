@@ -1,7 +1,7 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 # pylint: disable=no-name-in-module, super-init-not-called, too-many-nested-blocks, too-many-branches
-# pylint: disable=consider-using-enumerate, no-value-for-parameter, too-many-function-args, redefined-variable-type
+# pylint: disable=consider-using-enumerate, redefined-variable-type
 
 import os
 from ..backend.llvm import LLVMModule
@@ -822,7 +822,6 @@ def build_dataflow_simulator(module: Module, top_func_name: str):
                 [IntegerType.get_signless(32, module.context)],
                 [],
             )
-            # pylint: disable=unexpected-keyword-arg
             usleep_op = func_d.FuncOp(
                 name="usleep",
                 type=usleep_type,

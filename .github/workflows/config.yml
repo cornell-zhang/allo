@@ -77,6 +77,10 @@ jobs:
       shell: bash
       run: |
         source activate allo
+        # Black rejects Python 3.12.5. Keep the container's CPython 3.12 ABI.
+        if [[ $(python3 --version) == "Python 3.12.5" ]]; then
+          conda install -y 'python>=3.12.6,<3.13'
+        fi
         export LLVM_BUILD_DIR=/root/llvm-project/build
         python3 -m pip install -v -e .
     - name: Formatting Check

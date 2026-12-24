@@ -1114,7 +1114,6 @@ class Schedule:
 
             # unfold the body `upper_bound` times
             for idx in range(upper_bound):
-                # pylint: disable=too-many-function-args
                 cst_op = arith_d.ConstantOp(IndexType.get(), idx, ip=ip)
                 # Directly duplicate the loop itself
                 # (to preserve a scope for replacing the induction variable),
@@ -1418,8 +1417,7 @@ def customize(
     )
     try:
         tree = TypeInferer()(ctx_type_inf, tree)
-    # pylint: disable=broad-exception-caught
-    except Exception as e:
+    except Exception as e:  # pylint: disable=broad-exception-caught
         print(f"{traceback.format_exc()}")
         # Use the current node being visited for accurate error location,
         # falling back to tree.body[0] if not available
@@ -1444,8 +1442,7 @@ def customize(
     )
     try:
         module = ASTTransformer()(ctx, tree, file_name)
-    # pylint: disable=broad-exception-caught
-    except Exception as e:
+    except Exception as e:  # pylint: disable=broad-exception-caught
         print(f"{traceback.format_exc()}")
         # Use the current node being visited for accurate error location,
         # falling back to tree.body[0] if not available

@@ -285,7 +285,6 @@ class MockConstant(MockOp):
         else:
             dtype = F32Type.get()
             value_attr = FloatAttr.get(dtype, self.val)
-        # pylint: disable=too-many-function-args
         const_op = arith_d.ConstantOp(dtype, value_attr, ip=self.ctx.get_ip())
         return const_op.result
 

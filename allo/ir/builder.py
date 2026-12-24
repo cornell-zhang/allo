@@ -1,7 +1,7 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 # Reference: taichi/python/taichi/lang/ast/transform.py
-# pylint: disable=no-name-in-module, unused-argument, unexpected-keyword-arg, no-value-for-parameter, eval-used
+# pylint: disable=no-name-in-module, unused-argument, eval-used
 
 import gc
 import ast
@@ -932,7 +932,6 @@ class ASTTransformer(ASTBuilder):
                     ctx, value, node.operand.dtype, node.dtype
                 )
                 return arith_d.SubIOp(
-                    # pylint: disable=too-many-function-args
                     arith_d.ConstantOp(node.dtype.build(), 0, ip=ctx.get_ip()).result,
                     value_result,
                     ip=ctx.get_ip(),
@@ -949,7 +948,6 @@ class ASTTransformer(ASTBuilder):
             ):
                 raise RuntimeError("The operand of 'not' should be a boolean value")
             # test if value.val is a bool value
-            # pylint: disable=too-many-function-args
             c0 = arith_d.ConstantOp(IntegerType.get_signless(1), 0, ip=ctx.get_ip())
             # predicate=0 means "eq"
             predicate = IntegerAttr.get(IntegerType.get_signless(64), 0)
@@ -1161,7 +1159,6 @@ class ASTTransformer(ASTBuilder):
     @staticmethod
     def build_Assign(ctx: ASTContext, node: ast.Assign):
         targets, values = [], []
-        rhs_visited = False
         if isinstance(node.targets[0], ast.Tuple):
             targets.extend(node.targets[0].elts)
             if isinstance(node.value, ast.Tuple):
@@ -1183,17 +1180,16 @@ class ASTTransformer(ASTBuilder):
                     ctx.symbolic[ast.unparse(target)] = f"p{i}"
                 return None
             rhs = build_stmt(ctx, node.value)
-            rhs_visited = True
-        for idx, target in enumerate(targets):
-            if rhs_visited:
+            for idx, target in enumerate(targets):
                 ASTTransformer.build_assign_stmt(
                     ctx,
                     target,
-                    values[0],
+                    node.value,
                     val=rhs,
                     idx=idx if len(targets) > 1 else None,
                 )
-            else:
+        else:
+            for idx, target in enumerate(targets):
                 ASTTransformer.build_assign_stmt(ctx, target, values[idx])
         return None
 
@@ -1210,7 +1206,6 @@ class ASTTransformer(ASTBuilder):
         assert dtype is not None and shape is not None
         if ctx.enable_tensor:
             tensor_type = RankedTensorType.get(shape, dtype.build())
-            # pylint: disable=too-many-function-args
             const_tensor = arith_d.ConstantOp(tensor_type, value_attr, ip=ctx.get_ip())
         else:
             if hasattr(node, "id"):
@@ -2176,7 +2171,6 @@ class ASTTransformer(ASTBuilder):
 
         # Build function
         with ctx.block_scope_guard():
-            # pylint: disable=unexpected-keyword-arg, no-value-for-parameter
             func_type = FunctionType.get(input_types, output_types)
             func_op = func_d.FuncOp(name=func_name, type=func_type, ip=ctx.get_ip())
             func_op.add_entry_block()
@@ -2533,7 +2527,7 @@ class ASTTransformer(ASTBuilder):
             new_name = vid
         return new_name, symbolic_slice, iterator_infos
 
-    # pylint: disable=too-many-return-statements, too-many-function-args, too-many-nested-blocks
+    # pylint: disable=too-many-return-statements, too-many-nested-blocks
     @staticmethod
     def build_Call(ctx: ASTContext, node: ast.Call, out_buffer: OpView = None):
         original_func_id = ctx.func_id
@@ -2652,6 +2646,10 @@ class ASTTransformer(ASTBuilder):
                         "min": arith_d.MinUIOp,
                         "max": arith_d.MaxUIOp,
                     }.get(node.func.id)
+                else:
+                    raise RuntimeError(
+                        f"Unsupported type for {node.func.id}: {node.dtype}"
+                    )
                 lhs = ASTTransformer.build_cast_op(
                     ctx, stmts[0], node.args[0].dtype, node.dtype
                 )

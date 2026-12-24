@@ -1,6 +1,6 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-# pylint: disable=no-name-in-module, unexpected-keyword-arg, no-value-for-parameter, too-many-nested-blocks
+# pylint: disable=no-name-in-module, too-many-nested-blocks
 
 import os
 import re
@@ -514,6 +514,8 @@ def generate_call_module(target_op, func_op, name):
             arg.set_type(in_types[i])
         out_types = [in_types[0]]
         operands = target_op.operands_
+    else:
+        raise NotImplementedError(f"Unsupported library function {name}")
     func.attributes["sym_name"] = StringAttr.get(sym_name)
     func_type = FunctionType.get(in_types, out_types)
     func.attributes["function_type"] = TypeAttr.get(func_type)
@@ -574,12 +576,17 @@ def generate_call_module(target_op, func_op, name):
                 update_generic_op(op, name, shape)
         elif name == "layernorm":
             if isinstance(op, memref_d.AllocOp):
-                if op.attributes["name"].value == "output":
+                buffer_name = op.attributes["name"].value
+                if buffer_name == "output":
                     new_type = out_types[0]
-                elif op.attributes["name"].value in {"mean", "mean2", "var"}:
+                elif buffer_name in {"mean", "mean2", "var"}:
                     new_type = MemRefType.get(
                         shape[:-1],
                         MemRefType(out_types[0]).element_type,
+                    )
+                else:
+                    raise NotImplementedError(
+                        f"Unsupported layernorm buffer {buffer_name}"
                     )
                 alloc_op = memref_d.AllocOp(
                     new_type,
@@ -593,7 +600,6 @@ def generate_call_module(target_op, func_op, name):
                 if op.attributes["name"].value == "dimension":
                     const_dtype = IntegerType.get_signless(32)
                     const_value = IntegerAttr.get(const_dtype, shape[-1])
-                    # pylint: disable=too-many-function-args
                     const_op = arith_d.ConstantOp(
                         const_dtype,
                         const_value,

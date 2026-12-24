@@ -1,6 +1,6 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-# pylint: disable=no-name-in-module, no-value-for-parameter, redundant-keyword-arg, unexpected-keyword-arg
+# pylint: disable=no-name-in-module
 import os
 
 from .._mlir.ir import (
