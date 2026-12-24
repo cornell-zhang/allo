@@ -760,6 +760,12 @@ def analyze_use_def(mod):
                 add_use(op.result, buf_name)
             if isinstance(op, func_d.ReturnOp):
                 for i, ret in enumerate(op.operands):
+                    if BlockArgument.isinstance(ret):
+                        # A returned parameter has no defining op; the result
+                        # aliases the parameter itself.
+                        arg_number = BlockArgument(ret).arg_number
+                        ret_vals[func_name] = f"{func_name}:{arg_number}"
+                        continue
                     owner = ret.owner
                     if "name" in owner.attributes:
                         buf_name = f"{func_name}:{owner.attributes['name'].value}"
