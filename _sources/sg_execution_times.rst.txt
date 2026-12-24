@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**00:03.482** total execution time for 9 files **from all galleries**:
+**00:03.469** total execution time for 9 files **from all galleries**:
 
 .. container::
 
@@ -36,13 +36,13 @@ Computation times
      - 00:01.980
      - 0.0
    * - :ref:`sphx_glr_gallery_dive_03_composition.py` (``../../tutorials/dive_03_composition.py``)
-     - 00:00.619
+     - 00:00.609
      - 0.0
    * - :ref:`sphx_glr_gallery_dive_02_template.py` (``../../tutorials/dive_02_template.py``)
-     - 00:00.332
+     - 00:00.329
      - 0.0
    * - :ref:`sphx_glr_gallery_dive_04_features.py` (``../../tutorials/dive_04_features.py``)
-     - 00:00.212
+     - 00:00.211
      - 0.0
    * - :ref:`sphx_glr_gallery_tutorial_02_vhls.py` (``../../tutorials/tutorial_02_vhls.py``)
      - 00:00.137

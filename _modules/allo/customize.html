@@ -1353,7 +1353,6 @@
 
             <span class="c1"># unfold the body `upper_bound` times</span>
             <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">upper_bound</span><span class="p">):</span>
-                <span class="c1"># pylint: disable=too-many-function-args</span>
                 <span class="n">cst_op</span> <span class="o">=</span> <span class="n">arith_d</span><span class="o">.</span><span class="n">ConstantOp</span><span class="p">(</span><span class="n">IndexType</span><span class="o">.</span><span class="n">get</span><span class="p">(),</span> <span class="n">idx</span><span class="p">,</span> <span class="n">ip</span><span class="o">=</span><span class="n">ip</span><span class="p">)</span>
                 <span class="c1"># Directly duplicate the loop itself</span>
                 <span class="c1"># (to preserve a scope for replacing the induction variable),</span>
@@ -1662,8 +1661,7 @@
     <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">tree</span> <span class="o">=</span> <span class="n">TypeInferer</span><span class="p">()(</span><span class="n">ctx_type_inf</span><span class="p">,</span> <span class="n">tree</span><span class="p">)</span>
-    <span class="c1"># pylint: disable=broad-exception-caught</span>
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># pylint: disable=broad-exception-caught</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="c1"># Use the current node being visited for accurate error location,</span>
         <span class="c1"># falling back to tree.body[0] if not available</span>
@@ -1688,8 +1686,7 @@
     <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">module</span> <span class="o">=</span> <span class="n">ASTTransformer</span><span class="p">()(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">tree</span><span class="p">,</span> <span class="n">file_name</span><span class="p">)</span>
-    <span class="c1"># pylint: disable=broad-exception-caught</span>
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># pylint: disable=broad-exception-caught</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="c1"># Use the current node being visited for accurate error location,</span>
         <span class="c1"># falling back to tree.body[0] if not available</span>
