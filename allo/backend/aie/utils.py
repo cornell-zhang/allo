@@ -447,7 +447,7 @@ def inject_external_kernels(
             input_idx, output_idx = [], []
             kernel_code, kernel_header = "", ""
             call_builtin = False
-            replace_op = True
+            operand_types = None
             # fill with zero
             if getattr(op, "name", None) == "linalg.fill" and isinstance(
                 op.inputs[0].owner.opview, allo_arith_d.ConstantOp
@@ -533,7 +533,6 @@ def inject_external_kernels(
                                 op.outputs[0],
                             ]
                         else:
-                            replace_op = False
                             operands = [
                                 op.inputs[0],
                                 op.inputs[1],
@@ -620,7 +619,7 @@ def inject_external_kernels(
             if call_builtin:
                 # [NOTE]: add more comment
                 used_external_kernels[df_function_tag].add(kernel_name)
-                if replace_op:
+                if operand_types is None:
                     operand_types, call_operands = fix_arg_type(
                         operands, input_idx, InsertionPoint(op)
                     )

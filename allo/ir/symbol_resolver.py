@@ -59,8 +59,7 @@ class ASTResolver:
                     kwargs[kw.arg] = resolved
             try:
                 return func_obj(*args, **kwargs)
-            # pylint: disable=broad-exception-caught
-            except Exception:
+            except Exception:  # pylint: disable=broad-exception-caught
                 return None
 
         if isinstance(node, ast.List):
@@ -135,8 +134,7 @@ class ASTResolver:
         try:
             # pylint: disable=eval-used
             return eval(compile(ast.Expression(node), "", "eval"), ctx.global_vars)
-        # pylint: disable=broad-exception-caught
-        except Exception:
+        except Exception:  # pylint: disable=broad-exception-caught
             return None
 
     @staticmethod
@@ -193,8 +191,7 @@ class ASTResolver:
             # Construct the type instance using the resolved function object
             try:
                 return func_obj(*args)
-            # pylint: disable=broad-exception-caught
-            except Exception:
+            except Exception:  # pylint: disable=broad-exception-caught
                 return None
         else:
             # Handle simple symbol resolution

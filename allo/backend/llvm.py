@@ -52,6 +52,11 @@ def invoke_mlir_parser(mod: str):
     return module
 
 
+def _reinterpret_scalar(value, src_dtype, dst_dtype):
+    """Preserve the bits of 16-bit floats passed through ctypes as int16."""
+    return src_dtype(value).view(dst_dtype)
+
+
 class LLVMModule:
     def __init__(self, mod, top_func_name, ext_libs=None):
         # Copy the module to avoid modifying the original one
@@ -154,12 +159,11 @@ class LLVMModule:
                             f"Input type mismatch: {target_in_type} vs f32. Please use NumPy array"
                             " to wrap the data to avoid possible result mismatch"
                         ).warn()
-                    if target_in_type == "f16":
+                    if target_in_type in {"f16", "bf16"}:
                         c_float_p = ctypes.c_int16 * 1
-                        arg = np.float16(arg).view(np.int16)
-                    elif target_in_type == "bf16":
-                        c_float_p = ctypes.c_int16 * 1
-                        arg = ml_dtypes.bfloat16(arg).view(np.int16)
+                        arg = _reinterpret_scalar(
+                            arg, np_supported_types[target_in_type], np.int16
+                        )
                     elif target_in_type == "f32":
                         c_float_p = ctypes.c_float * 1
                     else:  # f64
@@ -342,10 +346,10 @@ class LLVMModule:
                 # INVOKE
                 self.execution_engine.invoke(self.top_func_name, *arg_ptrs, return_ptr)
                 ret = return_ptr[0]
-                if result_type == "f16":
-                    ret = np.int16(ret).view(np.float16)
-                elif result_type == "bf16":
-                    ret = np.int16(ret).view(ml_dtypes.bfloat16)
+                if result_type in {"f16", "bf16"}:
+                    ret = _reinterpret_scalar(
+                        ret, np.int16, np_supported_types[result_type]
+                    )
         else:  # multiple returns, assume all memref
             # INVOKE
             self.execution_engine.invoke(self.top_func_name, return_ptr, *arg_ptrs)

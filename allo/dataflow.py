@@ -56,12 +56,11 @@ def move_stream_to_interface(
     unroll=True,
 ):
     stream_info = {}
+    stream_types_dict: dict[str, Type] = {}
     if with_extra_info:
         extra_stream_info = {}
     funcs = get_all_df_kernels(s)
     new_func_args = s.func_args.copy()
-    if with_stream_type:
-        stream_types_dict: dict[str, Type] = {}
     for func in funcs:
         func_name = func.attributes["sym_name"].value
         stream_ops = []
@@ -604,7 +603,7 @@ def get_default_aie_device():
     return "npu2" if os.getenv("NPU2") == "1" else "npu1_4col"
 
 
-# pylint: disable=too-many-arguments
+# pylint: disable=too-many-arguments, too-many-positional-arguments
 def build(
     func,
     target="vitis_hls",

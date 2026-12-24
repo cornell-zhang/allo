@@ -1,6 +1,6 @@
 # Copyright Allo authors. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-# pylint: disable=consider-using-enumerate, too-many-nested-blocks, consider-iterating-dictionary, consider-using-dict-items, unsupported-binary-operation, c-extension-no-member, no-name-in-module
+# pylint: disable=consider-using-enumerate, too-many-nested-blocks, consider-iterating-dictionary, consider-using-dict-items, c-extension-no-member, no-name-in-module
 
 from dataclasses import dataclass
 from collections import defaultdict, Counter
@@ -909,7 +909,7 @@ class ComputationGraph:
                 entry_block = new_function.add_entry_block()
                 arg_offset = 0
                 with InsertionPoint(entry_block):
-                    # pylint: disable=cell-var-from-loop, no-value-for-parameter,unexpected-keyword-arg
+                    # pylint: disable=cell-var-from-loop
                     def construct_kernel(ele_tag):
                         """
                         Recursively construct the function body.

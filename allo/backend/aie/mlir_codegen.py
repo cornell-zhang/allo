@@ -276,7 +276,6 @@ class CodeGenerator:
         func_body = func_core.regions[0]
         entry_block = aie_ir.Block.create_at_start(func_body)
 
-        # pylint: disable=unsupported-binary-operation
         def check_stream_op_type(argument, op) -> tuple[bool | None, bool | None]:
             is_put, is_tensor = None, None
             if getattr(op, "name", None) == "memref.store" or (
@@ -293,11 +292,10 @@ class CodeGenerator:
             return is_put, is_tensor
 
         with aie_ir.InsertionPoint(entry_block):
-            index_type = aie_ir.IndexType.get()
             # compute core wrapper: fake while(1)
-            c0 = aie_arith_d.ConstantOp(value=0, result=index_type)
-            c1 = aie_arith_d.ConstantOp(value=1, result=index_type)
-            cmax = aie_arith_d.ConstantOp(value=9223372036854775807, result=index_type)
+            c0 = aie_arith_d.ConstantOp.create_index(0)
+            c1 = aie_arith_d.ConstantOp.create_index(1)
+            cmax = aie_arith_d.ConstantOp.create_index(9223372036854775807)
             # scf.for %arg0 = %c0 to %cmax step %c1
             loop = aie_scf_d.ForOp(lower_bound=c0, upper_bound=cmax, step=c1)
             reused_fifo_info: dict[str, tuple[bool, Any]] = {}
@@ -1224,8 +1222,7 @@ class CodeGenerator:
                     order_tag = len(node_order_tag)
                     for multicase_interfaces in contiguous_interface:
                         for interface in multicase_interfaces.interface_list:
-                            if order_tag > node_order_tag[interface.pe]:
-                                order_tag = node_order_tag[interface.pe]
+                            order_tag = min(order_tag, node_order_tag[interface.pe])
                     global_io_port.append(
                         CodeGenerator.GlobalIODMAPort(
                             order_tag=order_tag,
