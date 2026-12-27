@@ -14,7 +14,7 @@ Each column's four compute tiles pipeline score computation, online softmax, mul
 
 ## Experimental Setup
 
-The sweeps compute $O = \operatorname{softmax}(QK^T / \sqrt{d})V$ for one unmasked attention head. The BF16 inputs $Q$, $K$ and $V$ have shape $N \times d$, where $d = 64$ and $N \in \{128, 256, 512, 1024, 2048\}$.
+The sweeps compute $O = softmax(QK^T / \sqrt{d})V$ for one unmasked attention head. The BF16 inputs $Q$, $K$ and $V$ have shape $N \times d$, where $d = 64$ and $N \in \{128, 256, 512, 1024, 2048\}$.
 
 Both experiments use the same inputs (seed 42), 200 warmup iterations and 1,000 timed iterations.
 
