@@ -50,14 +50,11 @@ The [unfused baseline](baseline.py) uses four kernels to compute $QK^T$, scale b
 ## Results
 ### XDNA1
 
-
-### XDNA2
-
 <p align="center">
-  <img src="figures/attention_xdna2.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA2">
+  <img src="figures/attention_xdna1.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA1">
 </p>
 
-At $N = 1024$, the fused kernel takes ~2.706 ms in isolation, while the four unfused kernels sum to ~0.957 ms. End to end, **fused attention is 3.70× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
+At $N = 1024$, the fused kernel takes ~6.916 ms in isolation, while the four unfused kernels sum to ~1.375 ms. End to end, **fused attention is 1.41× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
 
 <details>
 <summary>Why is the unfused launch and wait time so much higher in the right panel?</summary>
@@ -67,3 +64,12 @@ In the left panel, each unfused bar sums the four kernels' mean latencies. The [
 The four kernels share one XRT context and use [distinct device images](sweep_e2e.py) on the same AIE partition. Switching between these images on every call likely adds hardware reconfiguration overhead.
 
 </details>
+
+### XDNA2
+
+<p align="center">
+  <img src="figures/attention_xdna2.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA2">
+</p>
+
+At $N = 1024$, the fused kernel takes ~2.706 ms in isolation, while the four unfused kernels sum to ~0.957 ms. End to end, **fused attention is 3.70× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
+

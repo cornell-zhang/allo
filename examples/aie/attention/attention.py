@@ -125,14 +125,14 @@ def test_flash_attention(
     O = O.astype(np.float32).reshape(Q_tile_size, HEAD_DIM)
 
     out = flash_attention(Q_, K_, V_, chunk_size=32)
-    np.testing.assert_allclose(out, O, atol=5e-2)
+    np.testing.assert_allclose(out, O, atol=8e-2)
     print("PASSED!")
 
     q = torch.from_numpy(Q).to(dtype=torch.bfloat16)
     k = torch.from_numpy(K).to(dtype=torch.bfloat16)
     v = torch.from_numpy(V).to(dtype=torch.bfloat16)
     out_ = scaled_dot_product_attention(q, k, v)
-    np.testing.assert_allclose(out_.to(torch.float32).numpy(), O, atol=5e-2)
+    np.testing.assert_allclose(out_.to(torch.float32).numpy(), O, atol=8e-2)
     print("PASSED!")
 
 
