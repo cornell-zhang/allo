@@ -5,7 +5,7 @@
 
 [Allo attention implementation](attention.py)
 
-In this example, [Allo's fused kernel](../../../allo/library/aie/modules/flash_attn.py) distributes 32-row query tiles across columns. Different columns processe different query and output tiles, while all columns share the same key and value tiles.
+In this example, [Allo's fused kernel](../../../allo/library/aie/modules/flash_attn.py) distributes 32-row query tiles across columns. Different columns process different query and output tiles, while all columns share the same key and value tiles.
 Each column's four compute tiles pipeline score computation, online softmax, multiplication by $V$ and rescaled accumulation, streaming $32 \times 32$ tiles on-chip.
 
 <p align="center">
@@ -45,4 +45,25 @@ The sweeps write CSVs to the working directory and refuse to overwrite existing 
 
 The [unfused baseline](baseline.py) uses four kernels to compute $QK^T$, scale by $1/8$, apply row-wise softmax and multiply by $V$. In the end-to-end sweep, the host launches the four kernels sequentially from one XCLBIN and copies each intermediate matrix into the next kernel's input buffer.
 
-**The unfused baseline does not support $N = 2048$.** due to DMA limit. Both `sweep_unfused.py` and `sweep_e2e.py` skip the unfused build at this length, record `status=failed` with blank timings for that row and exit with status 1 after writing the CSVs. The end-to-end sweep still runs the fused kernel at this length.
+**The unfused baseline does not support $N = 2048$** because a softmax row exceeds the DMA transfer limit. Both `sweep_unfused.py` and `sweep_e2e.py` skip the unfused build at this length, record `status=failed` with blank timings for that row and exit with status 1 after writing the CSVs. The end-to-end sweep still runs the fused kernel at this length.
+
+## Results
+### XDNA1
+
+
+### XDNA2
+
+<p align="center">
+  <img src="figures/attention_xdna2.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA2">
+</p>
+
+At $N = 1024$, the fused kernel takes ~2.706 ms in isolation, while the four unfused kernels sum to ~0.957 ms. End to end, **fused attention is 3.70× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
+
+<details>
+<summary>Why is the unfused launch and wait time so much higher in the right panel?</summary>
+
+In the left panel, each unfused bar sums the four kernels' mean latencies. The [kernel sweep](sweep_unfused.py) warms up each kernel with 200 consecutive launches, then times 1,000 more launches of that same kernel. In the right panel, the [host](test.cpp) runs all four unfused kernels in sequence on every call, including the 200 warmup calls.
+
+The four kernels share one XRT context and use [distinct device images](sweep_e2e.py) on the same AIE partition. Switching between these images on every call likely adds hardware reconfiguration overhead.
+
+</details>
