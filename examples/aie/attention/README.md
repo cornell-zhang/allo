@@ -48,6 +48,9 @@ The [unfused baseline](baseline.py) uses four kernels to compute $QK^T$, scale b
 **The unfused baseline does not support $N = 2048$** because a softmax row exceeds the DMA transfer limit. Both `sweep_unfused.py` and `sweep_e2e.py` skip the unfused build at this length, record `status=failed` with blank timings for that row and exit with status 1 after writing the CSVs. The end-to-end sweep still runs the fused kernel at this length.
 
 ## Results
+
+Note: The four stages of the fused attention pipeline are unbalanced. **Online softmax is the bottleneck.** Further optimizing the external kernels, starting with `online_softmax` on [XDNA1](../../../allo/library/aie/kernels/softmax_bf16.cc#L638) and [XDNA2](../../../allo/library/aie/kernels/softmax_bf16_aie2p.cc#L96), could reduce stalls and improve kernel performance.
+
 ### XDNA1
 
 <p align="center">
