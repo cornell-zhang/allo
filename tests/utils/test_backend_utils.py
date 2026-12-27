@@ -20,7 +20,6 @@ from allo.ir.types import int8, int16
 from allo.backend.ip import resolve_nb_type, parse_cpp_function, IPModule
 from allo.backend.vitis import postprocess_hls_code
 
-
 # ---------------------------------------------------------------------------
 # analyze_use_def name derivation: no stray SSA sigils in emitted HLS
 # ---------------------------------------------------------------------------
