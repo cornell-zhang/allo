@@ -9,7 +9,7 @@ In this example, [Allo's fused kernel](../../../allo/library/aie/modules/flash_a
 Each column's four compute tiles pipeline score computation, online softmax, multiplication by $V$ and rescaled accumulation, streaming $32 \times 32$ tiles on-chip.
 
 <p align="center">
-  <img src="figures/flash_attn.png" width="70%" alt="Fused attention dataflow across four AIE columns">
+  <img src="figures/flash_attn.png" width="50%" alt="Fused attention dataflow across four AIE columns">
 </p>
 
 ## Experimental Setup
