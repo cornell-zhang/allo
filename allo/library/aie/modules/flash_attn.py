@@ -24,13 +24,9 @@ def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size, device_type=
         )
     )
     iteration = Q_tile_size // q_chunk_size
+    use_xdna2 = device_type.startswith("npu2")
     softmax_path = str(
-        kernel_dir
-        / (
-            "softmax_bf16_aie2p.cc"
-            if device_type.startswith("npu2")
-            else "softmax_bf16.cc"
-        )
+        kernel_dir / ("softmax_bf16_aie2p.cc" if use_xdna2 else "softmax_bf16.cc")
     )
     attn_out_path = str(kernel_dir / "attn_out.cc")
 
@@ -48,6 +44,8 @@ def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size, device_type=
         output_idx=[3, 4, 5, 6],
     )
 
+    init_attn_output = ExternalModule("init_attn_output", attn_out_path, [], [0])
+    add_attn_output = ExternalModule("add_attn_output", attn_out_path, [0, 1], [2])
     rescale_attn_output = ExternalModule(
         top="rescale_attn_output",
         impl_path=attn_out_path,
@@ -137,11 +135,12 @@ def FA(SEQ_LEN, HEAD_DIM, Q_tile_size, q_chunk_size, kv_chunk_size, device_type=
 
         @df.kernel(mapping=[Q_tile_size // q_chunk_size, 1], args=[O])
         def acc(local_O: Ty[Q_tile_size, HEAD_DIM] @ Ly_outer):
-            attn_output: Ty[q_chunk_size, HEAD_DIM] = 0
+            attn_output: Ty[q_chunk_size, HEAD_DIM]
+            init_attn_output(attn_output)
             po, _ = df.get_pid()
             with allo.meta_for(SEQ_LEN // kv_chunk_size) as i:
                 rescale_attn_output(attn_output, exp_scale_pipe[po].get(), attn_output)
-                attn_output[:, :] = allo.add(attn_output, o_pipe[po, i].get())
+                add_attn_output(attn_output, o_pipe[po, i].get(), attn_output)
             scale_attn_output(attn_output, exp_sum_pipe[po].get(), local_O)
 
     mapping_primitives_ = []
