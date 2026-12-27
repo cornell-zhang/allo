@@ -10,7 +10,6 @@ from allo.utils import get_np_struct_type
 import allo.dataflow as df
 from allo.backend import hls
 
-
 # ##############################################################
 # Test basic
 # ##############################################################
