@@ -29,7 +29,7 @@ Import Allo
 -----------
 First we import the necessary packages.
 
-.. GENERATED FROM PYTHON SOURCE LINES 16-20
+.. GENERATED FROM PYTHON SOURCE LINES 16-19
 
 .. code-block:: Python
 
@@ -43,8 +43,7 @@ First we import the necessary packages.
 
 
 
-
-.. GENERATED FROM PYTHON SOURCE LINES 21-31
+.. GENERATED FROM PYTHON SOURCE LINES 20-30
 
 Algorithm Definition
 --------------------
@@ -57,7 +56,7 @@ schedule primitives). Here we show how to define a general matrix multiplication
 We first import the necessary data types from Allo. In this example, we
 use ``int32`` as the data type for all the variables.
 
-.. GENERATED FROM PYTHON SOURCE LINES 31-34
+.. GENERATED FROM PYTHON SOURCE LINES 30-33
 
 .. code-block:: Python
 
@@ -71,7 +70,7 @@ use ``int32`` as the data type for all the variables.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 35-57
+.. GENERATED FROM PYTHON SOURCE LINES 34-56
 
 We then define a function that takes two 32x32 matrices as inputs and
 returns a 32x32 matrix as output. The variable declaration is defined
@@ -96,7 +95,7 @@ The arguments denote the upper bounds of the loop iterators.
 Notice the above range-loop is also supported in the new Allo, so
 users have more flexibility to define the loop structure.
 
-.. GENERATED FROM PYTHON SOURCE LINES 57-66
+.. GENERATED FROM PYTHON SOURCE LINES 56-65
 
 .. code-block:: Python
 
@@ -116,7 +115,7 @@ users have more flexibility to define the loop structure.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 67-73
+.. GENERATED FROM PYTHON SOURCE LINES 66-72
 
 Create the Schedule
 -------------------
@@ -125,7 +124,7 @@ kernel in order to achieve high performance. We call ``allo.customize`` to
 create a schedule for the kernel, where **schedule** denotes the set of
 transformations.
 
-.. GENERATED FROM PYTHON SOURCE LINES 73-76
+.. GENERATED FROM PYTHON SOURCE LINES 72-75
 
 .. code-block:: Python
 
@@ -139,7 +138,7 @@ transformations.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 77-82
+.. GENERATED FROM PYTHON SOURCE LINES 76-81
 
 Inspect the Intermediate Representation (IR)
 --------------------------------------------
@@ -147,7 +146,7 @@ Allo leverage the `MLIR <https://mlir.llvm.org/>`_ infrastructure to
 represent the program, and we can directly print out the IR by using
 ``s.module``.
 
-.. GENERATED FROM PYTHON SOURCE LINES 82-85
+.. GENERATED FROM PYTHON SOURCE LINES 81-84
 
 .. code-block:: Python
 
@@ -192,7 +191,7 @@ represent the program, and we can directly print out the IR by using
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 86-101
+.. GENERATED FROM PYTHON SOURCE LINES 85-100
 
 Let's take a close look at the generated IR. Basically an MLIR program is
 a set of operations in different dialects, and the operations are referred
@@ -210,7 +209,7 @@ operations and some arithmetic operations.
 Allo also attaches some attributes to the operations, including the tensor
 names, loop names, and operation names, which are further used for optimization.
 
-.. GENERATED FROM PYTHON SOURCE LINES 103-108
+.. GENERATED FROM PYTHON SOURCE LINES 102-107
 
 Apply Transformations
 ---------------------
@@ -218,7 +217,7 @@ Next, we start transforming the program by using the schedule primitives.
 We can refer to the loops by using the loop names. For example, to split
 the outer-most loop into two, we can call the ``.split()`` primitive as follows:
 
-.. GENERATED FROM PYTHON SOURCE LINES 108-111
+.. GENERATED FROM PYTHON SOURCE LINES 107-110
 
 .. code-block:: Python
 
@@ -232,7 +231,7 @@ the outer-most loop into two, we can call the ``.split()`` primitive as follows:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 112-118
+.. GENERATED FROM PYTHON SOURCE LINES 111-117
 
 We can print out the IR again to see the effect of the transformation.
 
@@ -241,7 +240,7 @@ We can print out the IR again to see the effect of the transformation.
   In the Allo DSL, all the transformations are applied **immediately**,
   so users can directly see the changes after they apply the transformations.
 
-.. GENERATED FROM PYTHON SOURCE LINES 118-121
+.. GENERATED FROM PYTHON SOURCE LINES 117-120
 
 .. code-block:: Python
 
@@ -291,7 +290,7 @@ We can print out the IR again to see the effect of the transformation.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 122-127
+.. GENERATED FROM PYTHON SOURCE LINES 121-126
 
 We can see that the outer-most loop is split into two loops, and the
 original loop is replaced by the two new loops. The new loops are named
@@ -299,7 +298,7 @@ as ``i.outer`` and ``i.inner``.
 
 Similarly, we can split the ``j`` loop:
 
-.. GENERATED FROM PYTHON SOURCE LINES 127-131
+.. GENERATED FROM PYTHON SOURCE LINES 126-130
 
 .. code-block:: Python
 
@@ -353,13 +352,13 @@ Similarly, we can split the ``j`` loop:
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 132-135
+.. GENERATED FROM PYTHON SOURCE LINES 131-134
 
 We can further reorder the loops by using ``.reorder()``. For example, we
 can move the splitted outer loops together, and move the splitted inner
 loops together.
 
-.. GENERATED FROM PYTHON SOURCE LINES 135-139
+.. GENERATED FROM PYTHON SOURCE LINES 134-138
 
 .. code-block:: Python
 
@@ -412,11 +411,11 @@ loops together.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 140-141
+.. GENERATED FROM PYTHON SOURCE LINES 139-140
 
 We can see the changes from the loop names in the generated IR.
 
-.. GENERATED FROM PYTHON SOURCE LINES 143-151
+.. GENERATED FROM PYTHON SOURCE LINES 142-150
 
 Create the Executable
 ---------------------
@@ -427,7 +426,7 @@ can be executed on the CPU. Otherwise, you can also specify the target as
 ``vhls`` to generate a Vivado HLS program that can be synthesized to an FPGA
 accelerator.
 
-.. GENERATED FROM PYTHON SOURCE LINES 151-154
+.. GENERATED FROM PYTHON SOURCE LINES 150-153
 
 .. code-block:: Python
 
@@ -441,13 +440,13 @@ accelerator.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 155-158
+.. GENERATED FROM PYTHON SOURCE LINES 154-157
 
 .. note::
 
   ``s.build(target="llvm")`` is equivalent to ``s.build()``.
 
-.. GENERATED FROM PYTHON SOURCE LINES 160-169
+.. GENERATED FROM PYTHON SOURCE LINES 159-168
 
 Prepare the Inputs/Outputs for the Executable
 ---------------------------------------------
@@ -459,7 +458,7 @@ but we still need to make sure the data types are consistent. By default,
 when defining our kernel function, so we need to explicitly cast the data type
 to ``np.int32``.
 
-.. GENERATED FROM PYTHON SOURCE LINES 169-175
+.. GENERATED FROM PYTHON SOURCE LINES 168-174
 
 .. code-block:: Python
 
@@ -476,7 +475,7 @@ to ``np.int32``.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 176-181
+.. GENERATED FROM PYTHON SOURCE LINES 175-180
 
 Run the Executable
 ------------------
@@ -484,7 +483,7 @@ With the prepared inputs/outputs, we can feed them to our executable.
 Notice our module can return a new array as output, so we can directly
 assign the output to a new variable.
 
-.. GENERATED FROM PYTHON SOURCE LINES 181-184
+.. GENERATED FROM PYTHON SOURCE LINES 180-183
 
 .. code-block:: Python
 
@@ -498,11 +497,11 @@ assign the output to a new variable.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 185-186
+.. GENERATED FROM PYTHON SOURCE LINES 184-185
 
 Finally, we can do a sanity check to see if the results are correct.
 
-.. GENERATED FROM PYTHON SOURCE LINES 186-190
+.. GENERATED FROM PYTHON SOURCE LINES 185-189
 
 .. code-block:: Python
 
@@ -526,7 +525,7 @@ Finally, we can do a sanity check to see if the results are correct.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.120 seconds)
+   **Total running time of the script:** (0 minutes 0.129 seconds)
 
 
 .. _sphx_glr_download_gallery_tutorial_01_get_started.py:
