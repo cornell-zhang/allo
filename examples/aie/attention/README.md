@@ -49,15 +49,8 @@ The [unfused baseline](baseline.py) uses four kernels to compute $QK^T$, scale b
 
 ## Results
 
-Note: The four stages of the fused attention pipeline are unbalanced. **Online softmax is the bottleneck.** Further optimizing the external kernels, starting with `online_softmax` on [XDNA1](../../../allo/library/aie/kernels/softmax_bf16.cc#L638) and [XDNA2](../../../allo/library/aie/kernels/softmax_bf16_aie2p.cc#L96), could reduce stalls and improve kernel performance.
-
-### XDNA1
-
-<p align="center">
-  <img src="figures/attention_xdna1.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA1">
-</p>
-
-At $N = 1024$, the fused kernel takes ~6.916 ms in isolation, while the four unfused kernels sum to ~1.375 ms. End to end, **fused attention is 1.41× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
+Both figures show mean latency in milliseconds. For each panel, speedup is the unfused mean latency divided by the fused mean latency. 
+The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
 
 <details>
 <summary>Why is the unfused launch and wait time so much higher in the right panel?</summary>
@@ -68,11 +61,19 @@ The four kernels share one XRT context and use [distinct device images](sweep_e2
 
 </details>
 
+### XDNA1
+
+<p align="center">
+  <img src="figures/attention_xdna1.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA1">
+</p>
+
+At $N = 1024$, the fused kernel averages ~0.952 ms in isolation, compared with a combined ~1.373 ms for the four unfused kernels (**1.44× speedup**). End-to-end latency averages ~1.063 ms for fused attention and ~10.160 ms for unfused attention (**9.56× speedup**).
+
 ### XDNA2
 
 <p align="center">
   <img src="figures/attention_xdna2.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA2">
 </p>
 
-At $N = 1024$, the fused kernel takes ~2.706 ms in isolation, while the four unfused kernels sum to ~0.957 ms. End to end, **fused attention is 3.70× faster**. The red crosses mark the [unsupported unfused case](#baseline) at $N = 2048$.
+At $N = 1024$, the fused kernel averages ~0.191 ms in isolation, compared with a combined ~0.682 ms for the four unfused kernels (**3.57× speedup**). End-to-end latency averages ~0.218 ms for fused attention and ~9.593 ms for unfused attention (**43.95× speedup**).
 
