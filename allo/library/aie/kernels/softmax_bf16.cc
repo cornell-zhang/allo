@@ -4,7 +4,6 @@
  */
 
 #include <aie_api/aie.hpp>
-#include <algorithm>
 #include <limits>
 #include <stdint.h>
 #include <stdio.h>
@@ -524,72 +523,6 @@ bfloat16 __attribute__((always_inline)) compute_inv_as_bf16(float x) {
   return *inv_x;
 }
 
-template <unsigned VecLen, typename VecIteratorIn, typename VecIteratorOut>
-float fa_exp_bf16(int num_elems, VecIteratorIn &in, VecIteratorOut &out) {
-  bfloat16 __aie_dm_resource_a *ilut_ab =
-      (bfloat16 __aie_dm_resource_a *)softmax_ilut_ab;
-  bfloat16 __aie_dm_resource_b *ilut_cd =
-      (bfloat16 __aie_dm_resource_b *)softmax_ilut_cd;
-  bfloat16 __aie_dm_resource_a *flut_ab =
-      (bfloat16 __aie_dm_resource_a *)softmax_flut_ab;
-  bfloat16 __aie_dm_resource_b *flut_cd =
-      (bfloat16 __aie_dm_resource_b *)softmax_flut_cd;
-  using lut_type = aie::lut<4, bfloat16, bfloat16>;
-  const int LUT_elems = 256;
-  const int step_i = 8;
-  const int step_f = 0;
-
-  constexpr int SM_SCALE_FAC =
-      8; // Use 8-bit fractional part for LUTs when converting from bfloat16 to
-         // int, adjust any input scale factor using this.
-
-  const int elem_iters =
-      num_elems / VecLen +
-      (num_elems % VecLen != 0); // number of iterations need to be performed
-  aie::vector<bfloat16, VecLen> I_val_vec, F_val_vec, res0, input_bf16;
-  aie::accum<accfloat, VecLen> exp_val_accum;
-  aie::accum<accfloat, VecLen> exp_val_accum_shift;
-  exp_val_accum = aie::zeros<accfloat, VecLen>();
-  // Maximum value computation
-  aie::accum<accfloat, VecLen> acc0;
-  aie::vector<int16, VecLen> input;
-  aie::vector<int16, 2 * VecLen> input0;
-
-  lut_type lut_i(LUT_elems, ilut_ab, ilut_cd);
-  lut_type lut_f(LUT_elems, flut_ab, flut_cd);
-  aie::parallel_lookup<uint16, lut_type, aie::lut_oor_policy::truncate>
-      lookup_i(lut_i, step_i);
-  aie::parallel_lookup<uint16, lut_type, aie::lut_oor_policy::truncate>
-      lookup_f(lut_f, step_f);
-  aie::accum<accfloat, VecLen> exp_val;
-
-  for (int i = 0; i < elem_iters; i++)
-    chess_prepare_for_pipelining chess_loop_range(4, ) {
-      aie::vector<bfloat16, VecLen> input_org = aie::load_v<VecLen>(in);
-      in += VecLen;
-      acc0.from_vector(input_org, 0);
-      input_bf16 = to_v16bfloat16(acc0);
-      input0 = v32int16(bfloat16_to_int(input_bf16, SM_SCALE_FAC));
-#ifndef SM_USE_MSB
-      input = filter_even(input0);
-#else
-      input = filter_odd(input0);
-#endif
-
-      I_val_vec = lookup_i.fetch(input.template cast_to<uint16>());
-      F_val_vec = lookup_f.fetch(input.template cast_to<uint16>());
-      exp_val = aie::mul(I_val_vec, F_val_vec);
-      exp_val_accum = add(exp_val_accum, exp_val);
-      aie::store_v(out, exp_val.template to_vector<bfloat16>());
-      out += VecLen;
-    }
-  // Variant not using emulated FP32 for the mul reduce, off by +/- 1 in final
-  // result and 10 cycles slower
-  aie::vector<float, VecLen> reduce = exp_val_accum.template to_vector<float>();
-  float res = aie::reduce_add(reduce);
-  return res;
-}
-
 template <int L>
 void init_softmax(bfloat16 *__restrict max_logit,
                   bfloat16 *__restrict sum_exp) {
@@ -629,6 +562,20 @@ void softmax_simple_bf16(const bfloat16 *__restrict input_vector,
     }
 }
 
+// Fold pairs of columns 8, 4, 2 and 1 apart for four independent rows.
+// The low four lanes hold one reduction per row.
+template <typename T, typename Op>
+static inline auto reduce_four_rows(const aie::vector<T, 16> (&rows)[4],
+                                    Op op) {
+  auto fold = [=](auto a, auto b, int n) {
+    auto [lo, hi] = aie::interleave_unzip(a, b, n);
+    return op(lo, hi);
+  };
+  auto x = fold(fold(rows[0], rows[1], 8), fold(rows[2], rows[3], 8), 4);
+  auto y = fold(x, x, 2);
+  return fold(y, y, 1);
+}
+
 extern "C" {
 
 void init_softmax(bfloat16 max_logit[32], bfloat16 sum_exp[32]) {
@@ -639,46 +586,74 @@ void online_softmax(bfloat16 attention_score[32][32],
                     bfloat16 prev_max_logit[32], bfloat16 prev_sum_exp[32],
                     bfloat16 attention_weight[32][32], bfloat16 scale_exp[32],
                     bfloat16 new_max_logit[32], bfloat16 new_sum_exp[32]) {
-  const int ROW = 32;
-  const int CHUNK_SIZE = 32;
-  constexpr int vec_factor = 256 / (sizeof(bfloat16) * 8);
-  const int F = CHUNK_SIZE / vec_factor;
-  // ! Note: When using vectorized instructions, the arrays must be properly
-  // aligned in memory.
-  alignas(64) bfloat16 tmp_max_logit[32];
-  for (int r = 0; r < ROW; ++r) {
-    bfloat16 *score_row_ptr = &attention_score[r][0];
-    // row max
-    bfloat16 row_max = prev_max_logit[r];
-    for (int i = 0; i < F; i++) {
-      aie::vector<bfloat16, vec_factor> scores =
-          aie::load_v<vec_factor>(score_row_ptr);
-      row_max = std::max(row_max, bfloat16(aie::reduce_max(scores) * 0.125f));
-      score_row_ptr += vec_factor;
+  constexpr int lanes = 16;
+  using Vec = aie::vector<bfloat16, lanes>;
+  using Acc = aie::accum<accfloat, lanes>;
+  using Lut = aie::lut<4, bfloat16, bfloat16>;
+  using Lookup =
+      aie::parallel_lookup<uint16, Lut, aie::lut_oor_policy::truncate>;
+  Lut integers(256, (bfloat16 __aie_dm_resource_a *)softmax_ilut_ab,
+               (bfloat16 __aie_dm_resource_b *)softmax_ilut_cd);
+  Lut fractions(256, (bfloat16 __aie_dm_resource_a *)softmax_flut_ab,
+                (bfloat16 __aie_dm_resource_b *)softmax_flut_cd);
+  Lookup lookup_i(integers, 8), lookup_f(fractions, 0);
+  auto exp_negative = [&](Vec x) {
+    // Keep the signed Q8.8 index in range, including the initial -inf.
+    // The integer lookup at -128 is zero.
+    aie::vector<int32, lanes> fixed =
+        bfloat16_to_int(aie::max(x, bfloat16(-128.0f)), 8);
+    auto index = aie::filter_even(fixed.cast_to<uint16>());
+    return aie::mul(lookup_i.fetch(index), lookup_f.fetch(index));
+  };
+
+  alignas(aie::vector_decl_align) bfloat16 maxima[32];
+  alignas(aie::vector_decl_align) float sums[32];
+  // Save the previous maxima before updating the running state in place.
+  auto previous = aie::load_v<32>(prev_max_logit);
+  const bfloat16 scale = bfloat16(0.125f);
+  for (int r = 0; r < 32; r += 4) {
+    Vec pairs[4];
+    Acc lo[4], hi[4];
+#pragma clang loop unroll(full)
+    for (int i = 0; i < 4; ++i) {
+      lo[i] = aie::mul(aie::load_v<lanes>(attention_score[r + i]), scale);
+      hi[i] =
+          aie::mul(aie::load_v<lanes>(attention_score[r + i] + lanes), scale);
+      pairs[i] =
+          aie::max(lo[i].to_vector<bfloat16>(), hi[i].to_vector<bfloat16>());
     }
-    // max_logit - new_max
-    tmp_max_logit[r] = bfloat16((prev_max_logit[r] - row_max));
-    new_max_logit[r] = bfloat16(row_max);
-    // logits - new_max
-    score_row_ptr = &attention_score[r][0];
-    for (int i = 0; i < F; i++) {
-      aie::vector<bfloat16, vec_factor> scores =
-          aie::load_v<vec_factor>(score_row_ptr);
-      scores = aie::sub(aie::mul(scores, bfloat16(0.125f)), row_max);
-      aie::store_v(score_row_ptr, scores);
-      score_row_ptr += vec_factor;
+    auto local =
+        reduce_four_rows(pairs, [](auto x, auto y) { return aie::max(x, y); });
+    auto prev = aie::shuffle_down(previous, r);
+    auto m = aie::max(local, prev.extract<lanes>(0));
+
+    // Sum the FP32 lookup products independently of the rounded BF16 weights.
+    aie::vector<float, lanes> partial[4];
+#pragma clang loop unroll(full)
+    for (int i = 0; i < 4; ++i) {
+      maxima[r + i] = m[i];
+      auto row_max = aie::broadcast<bfloat16, lanes>(m[i]);
+      auto a = exp_negative(aie::sub(lo[i], row_max).to_vector<bfloat16>());
+      auto b = exp_negative(aie::sub(hi[i], row_max).to_vector<bfloat16>());
+      aie::store_v(attention_weight[r + i], a.to_vector<bfloat16>());
+      aie::store_v(attention_weight[r + i] + lanes, b.to_vector<bfloat16>());
+      partial[i] = aie::add(a, b).to_vector<float>();
     }
+    auto sum = reduce_four_rows(partial, [](auto x, auto y) {
+      return aie::add(Acc(x), Acc(y)).to_vector<float>();
+    });
+    aie::store_v(sums + r, sum.extract<4>(0));
   }
-  // scale = np.exp(max_logit - new_max)
-  const bfloat16 *__restrict scaleIn = &tmp_max_logit[0];
-  bfloat16 *__restrict scaleExp = &scale_exp[0];
-  fa_exp_bf16<16>(ROW, scaleIn, scaleExp);
-  for (int r = 0; r < ROW; ++r) {
-    // exp_logits = exp(logits - new_max)
-    const bfloat16 *__restrict pIn = &attention_score[r][0];
-    bfloat16 *__restrict pExp = &attention_weight[r][0];
-    float accum_exp_val = fa_exp_bf16<16>(CHUNK_SIZE, pIn, pExp);
-    new_sum_exp[r] = prev_sum_exp[r] * scale_exp[r] + accum_exp_val;
+
+  for (int r = 0; r < 32; r += lanes) {
+    auto m = aie::load_v<lanes>(maxima + r);
+    auto delta = aie::sub(previous.extract<lanes>(r / lanes), m);
+    auto correction = exp_negative(delta).to_vector<bfloat16>();
+    auto old_sum = aie::load_v<lanes>(prev_sum_exp + r);
+    auto sum = aie::mac(Acc(aie::load_v<lanes>(sums + r)), old_sum, correction);
+    aie::store_v(new_max_logit + r, m);
+    aie::store_v(scale_exp + r, correction);
+    aie::store_v(new_sum_exp + r, sum.to_vector<bfloat16>());
   }
 }
 

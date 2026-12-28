@@ -29,11 +29,25 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <type_traits>
 
 #define REL_WRITE 0
 #define REL_READ 1
 
 #include <aie_api/aie.hpp>
+
+template <typename T, int M, int N>
+  requires std::is_same_v<T, bfloat16>
+inline void zero_vectorized(T *__restrict c) {
+  constexpr int lanes = 32;
+  static_assert(M * N % lanes == 0);
+  auto *dst = reinterpret_cast<volatile v32bfloat16 *>(c);
+  const v32bfloat16 zeros = aie::zeros<bfloat16, lanes>();
+  event0();
+  for (int i = 0; i < M * N / lanes; ++i)
+    dst[i] = zeros;
+  event1();
+}
 
 template <typename T_in, typename T_out, int rowA, int colA, int colB,
           bool b_row_maj = true, bool c_row_maj = true>
@@ -288,6 +302,47 @@ static inline void matmul_vectorized_4x4x8_i16_i32(const int16 *__restrict pA,
                                                                       pC);
 }
 
+#if AIE_API_EMULATE_BFLOAT16_MMUL_WITH_BFP16
+// Pair 4x8 blocks of A and C in registers for the 8x8x8 BFP16 multiply.
+template <unsigned m, unsigned k, unsigned n>
+static inline void matmul_bf16_packed(const bfloat16 *__restrict pA,
+                                      const bfloat16 *__restrict pB,
+                                      bfloat16 *__restrict pC) {
+  using MMUL = aie::mmul<8, 8, 8, bfloat16, bfloat16, accauto>;
+  event0();
+  for (unsigned z = 0; z < m; z += 8) {
+    auto *c0 = pC + z * n;
+    auto *c1 = c0 + 4 * n;
+    for (unsigned j = 0; j < n; j += 16) {
+      const auto *a0 = pA + z * k;
+      const auto *a1 = a0 + 4 * k;
+      const auto *b0 = pB + j * 8;
+      MMUL C0(aie::concat(aie::load_v<32>(c0), aie::load_v<32>(c1)));
+      MMUL C1(aie::concat(aie::load_v<32>(c0 + 32), aie::load_v<32>(c1 + 32)));
+#pragma clang loop unroll_count(8)
+      for (unsigned i = 0; i < k / 8; ++i) {
+        auto A = aie::concat(aie::load_v<32>(a0), aie::load_v<32>(a1));
+        auto B0 = aie::load_v<64>(b0 + i * 8 * n);
+        auto B1 = aie::load_v<64>(b0 + i * 8 * n + 64);
+        C0.mac(A, B0);
+        C1.mac(A, B1);
+        a0 += 32;
+        a1 += 32;
+      }
+      auto out0 = C0.template to_vector<bfloat16>();
+      auto out1 = C1.template to_vector<bfloat16>();
+      aie::store_v(c0, out0.template extract<32>(0));
+      aie::store_v(c0 + 32, out1.template extract<32>(0));
+      aie::store_v(c1, out0.template extract<32>(1));
+      aie::store_v(c1 + 32, out1.template extract<32>(1));
+      c0 += 64;
+      c1 += 64;
+    }
+  }
+  event1();
+}
+#endif
+
 template <unsigned m, unsigned k, unsigned n>
 static inline void
 matmul_vectorized_4x8x8_bf16_bf16(const bfloat16 *__restrict pA,
@@ -301,6 +356,10 @@ matmul_vectorized_4x8x8_bf16_bf16(const bfloat16 *__restrict pA,
   static_assert(k % s == 0);
   static_assert(n % (2 * t) == 0);
 
+#if AIE_API_EMULATE_BFLOAT16_MMUL_WITH_BFP16
+  if constexpr (is_b_row_maj && is_c_row_maj)
+    return matmul_bf16_packed<m, k, n>(pA, pB, pC);
+#endif
   return matmul_vectorized_2x2_mmul<bfloat16, bfloat16, (m / r), (k / s),
                                     (n / t), r, s, t, is_b_row_maj,
                                     is_c_row_maj>(pA, pB, pC);

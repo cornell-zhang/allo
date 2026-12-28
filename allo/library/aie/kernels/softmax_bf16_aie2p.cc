@@ -4,7 +4,6 @@
  */
 
 #include <aie_api/aie.hpp>
-#include <algorithm>
 #include <limits>
 
 constexpr int VEC_LEN = 32;
@@ -79,6 +78,24 @@ void init_softmax(bfloat16 *__restrict max_logit,
   }
 }
 
+// Pair columns 16, 8, 4, 2 and 1 apart, just like a single-row reduction.
+// Four independent results occupy lanes 0..3. The final two folds duplicate
+// them to fill the vector.
+template <typename Op>
+static inline auto reduce_four_rows(const aie::vector<bfloat16, 32> (&rows)[4],
+                                    Op op) {
+  auto fold = [=](auto a, auto b, int n) {
+    auto [lo, hi] = aie::interleave_unzip(a, b, n);
+    return op(lo, hi);
+  };
+  auto a = fold(rows[0], rows[1], 16);
+  auto b = fold(rows[2], rows[3], 16);
+  auto x = fold(a, b, 8);
+  auto y = fold(x.template extract<16>(0), x.template extract<16>(1), 4);
+  y = fold(y, y, 2);
+  return fold(y, y, 1).template extract<8>(0);
+}
+
 extern "C" {
 
 void exp_bf16(bfloat16 a_in[1024], bfloat16 c_out[1024]) {
@@ -101,47 +118,47 @@ void online_softmax(bfloat16 attention_score[32][32],
   constexpr int COL = 32; // == VEC_LEN, one row per vector
   const bfloat16 scale = bfloat16(0.125f);
 
-  alignas(aie::vector_decl_align) bfloat16 tmp_max_logit[ROW];
+  alignas(aie::vector_decl_align) bfloat16 maxima[ROW];
+  alignas(aie::vector_decl_align) float row_sum[ROW];
 
-  // Pass 1: row max + write (scores * 0.125 - row_max) back into
-  // attention_score
-  for (int r = 0; r < ROW; r++) {
-    bfloat16 *row_ptr = &attention_score[r][0];
-    aie::vector<bfloat16, COL> scores = aie::load_v<COL>(row_ptr);
-    aie::accum<accfloat, COL> scaled = aie::mul(scores, scale);
-    aie::vector<bfloat16, COL> scaled_vec =
-        scaled.template to_vector<bfloat16>();
-    bfloat16 row_max = std::max(prev_max_logit[r], aie::reduce_max(scaled_vec));
+  for (int r = 0; r < ROW; r += 4) {
+    aie::vector<bfloat16, COL> scores[4], weights[4];
+    aie::accum<accfloat, COL> scaled[4];
+#pragma clang loop unroll(full)
+    for (int i = 0; i < 4; ++i) {
+      scaled[i] = aie::mul(aie::load_v<COL>(attention_score[r + i]), scale);
+      scores[i] = scaled[i].to_vector<bfloat16>();
+    }
+    auto local =
+        reduce_four_rows(scores, [](auto a, auto b) { return aie::max(a, b); });
+    auto prev = aie::shuffle_down(aie::load_v<ROW>(prev_max_logit), r);
+    auto row_max = aie::max(local, prev.extract<8>(0));
 
-    tmp_max_logit[r] = bfloat16(prev_max_logit[r] - row_max);
-    new_max_logit[r] = row_max;
-
-    aie::vector<bfloat16, COL> row_max_vec =
-        aie::broadcast<bfloat16, COL>(row_max);
-    aie::accum<accfloat, COL> shifted = aie::sub(scaled, row_max_vec);
-    aie::store_v(row_ptr, shifted.template to_vector<bfloat16>());
+#pragma clang loop unroll(full)
+    for (int i = 0; i < 4; ++i) {
+      maxima[r + i] = row_max[i];
+      auto shifted =
+          aie::sub(scaled[i], aie::broadcast<bfloat16, COL>(row_max[i]));
+      weights[i] = exp_vector(shifted.to_vector<bfloat16>());
+      aie::store_v(attention_weight[r + i], weights[i]);
+    }
+    auto sums = reduce_four_rows(weights, [](auto a, auto b) {
+      return aie::add(aie::accum<accfloat, a.size()>(a), b)
+          .template to_vector<float>();
+    });
+    aie::store_v(row_sum + r, sums.extract<4>(0));
   }
 
-  // Pass 2: scale_exp[0..32) = exp(tmp_max_logit) via 2^(log2e * x)
-  {
-    aie::vector<bfloat16, COL> v = aie::load_v<COL>(&tmp_max_logit[0]);
-    aie::store_v(&scale_exp[0], exp_vector(v));
-  }
-
-  // Pass 3: per-row exp, sum, and new_sum_exp update
-  for (int r = 0; r < ROW; r++) {
-    aie::vector<bfloat16, COL> shifted =
-        aie::load_v<COL>(&attention_score[r][0]);
-    aie::vector<bfloat16, COL> exp_val = exp_vector(shifted);
-    aie::store_v(&attention_weight[r][0], exp_val);
-
-    aie::accum<accfloat, COL> sum_acc;
-    sum_acc.from_vector(exp_val, 0);
-    float accum_exp_val = aie::reduce_add(sum_acc.template to_vector<float>());
-
-    new_sum_exp[r] =
-        bfloat16(prev_sum_exp[r] * scale_exp[r] + bfloat16(accum_exp_val));
-  }
+  // The caller updates both states in place. Load them before either store.
+  auto max_vec = aie::load_v<ROW>(maxima);
+  auto delta = aie::sub(aie::load_v<ROW>(prev_max_logit), max_vec);
+  auto correction = exp_vector(delta);
+  auto sum = aie::mul(aie::load_v<ROW>(prev_sum_exp), correction);
+  sum = aie::add(sum, aie::accum<accfloat, ROW>(aie::load_v<ROW>(row_sum))
+                          .to_vector<bfloat16>());
+  aie::store_v(new_max_logit, max_vec);
+  aie::store_v(scale_exp, correction);
+  aie::store_v(new_sum_exp, sum.to_vector<bfloat16>());
 }
 
 } // extern "C"
