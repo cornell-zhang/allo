@@ -482,6 +482,7 @@ float exp_bf16(int num_elems, VecIteratorIn &in, VecIteratorOut &out) {
       acc1.from_vector(max_bfloat16, 0);
       acc_res = sub(acc0, acc1);
       input_bf16 = to_v16bfloat16(acc_res);
+      input_bf16 = aie::max(input_bf16, bfloat16(-128.0f));
       input0 = v32int16(bfloat16_to_int(input_bf16, SM_SCALE_FAC));
 #ifndef SM_USE_MSB
       input = filter_even(input0);

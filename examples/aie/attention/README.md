@@ -67,7 +67,7 @@ The four kernels share one XRT context and use [distinct device images](sweep_e2
   <img src="figures/attention_xdna1.png" width="100%" alt="Mean kernel and end-to-end latency for fused and unfused BF16 attention by sequence length on XDNA1">
 </p>
 
-At $N = 1024$, the fused kernel averages ~0.952 ms in isolation, compared with a combined ~1.373 ms for the four unfused kernels (**1.44× speedup**). End-to-end latency averages ~1.063 ms for fused attention and ~10.160 ms for unfused attention (**9.56× speedup**).
+At $N = 1024$, the fused kernel averages ~0.983 ms in isolation, compared with a combined ~1.371 ms for the four unfused kernels (**1.40× speedup**). End-to-end latency averages ~1.047 ms for fused attention and ~10.118 ms for unfused attention (**9.67× speedup**).
 
 ### XDNA2
 

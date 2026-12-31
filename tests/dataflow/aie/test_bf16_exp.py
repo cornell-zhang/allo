@@ -70,6 +70,7 @@ def test_softmax(tmp_path):
     mod = df.build(top, target="aie", project=str(tmp_path / "softmax.prj"))
     for A in (
         np.linspace(-2, 2, LEN).astype(np_bfloat16),
+        np.repeat(np.array([128, -128], dtype=np_bfloat16), LEN // 2),
         np.full(LEN, -65536, dtype=np_bfloat16),
         np.full(LEN, 66048, dtype=np_bfloat16),
     ):
